@@ -114,7 +114,7 @@ impl Page {
         let folders = cx.new(|cx| Folders::new(registry.clone(), cx));
         let library = cx.new(|cx| Library::new(registry.clone(), &paths, settings.clone(), cx));
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
-        let catalog = cx.new(|cx| catalog::CatalogPanel::new(library.clone(), cx));
+        let catalog = cx.new(|cx| catalog::CatalogPanel::new(library.clone(), window, cx));
         let account = cx.new(|cx| Account::new(registry.clone(), &library, cx));
         cx.observe(&account, |_, _, cx| cx.notify()).detach();
         let signed_out = cx.new(|cx| SignedOut::new(account.clone(), disclaimer.clone(), registry.clone(), window, cx));

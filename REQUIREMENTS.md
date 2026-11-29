@@ -1,6 +1,6 @@
 # Suivi de la reprise FUCE
 
-Référence fonctionnelle, cahier des charges de la reprise. Les états ci-dessous sont propres à la branche `rework/impulse`. « Implémenté » exige un chemin joignable. La compatibilité confirmée exige un essai en jeu sur la configuration exacte.
+Les exigences du [cahier des charges V2](FUCE_prompt_V2_universel.md) complètent le suivi initial. Les états sont propres à la branche `rework/impulse`. « Implémenté » exige un chemin joignable. La compatibilité confirmée exige un essai en jeu sur la configuration exacte.
 
 | ID | Exigence | État | Mise en œuvre ou preuve attendue |
 | --- | --- | --- | --- |
@@ -11,8 +11,8 @@ Référence fonctionnelle, cahier des charges de la reprise. Les états ci-desso
 | 2.2 | Fusion du cache et des fournisseurs FUCE 0.1.0 | Validé | SQLite, registre et fiche testés sur le portable Windows 11 |
 | 2.3 | Fusion d’autres projets selon licences et recherche sur forks et composants | En cours | `docs/sources.md`, dépendances upstream GPUI, sources CT sous licences vérifiées |
 | 3.1 | Vérification des licences, périmètres et provenance des sources | En cours | Inventaire et exclusions dans `docs/sources.md` |
-| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Validé | Démarrage propre et 15 résultats enregistrés dans `sync_log` |
-| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Validé | 223 entrées embarquées, transactions SQLite testées et catalogue conservé lors de réponses HTTP 403 |
+| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Validé | Démarrage propre et résultats de synchronisation. 18 sources actives au [dernier relevé](docs/sources.md) |
+| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Validé | 227 tables et 44 guides embarqués, transactions SQLite testées et catalogue conservé lors de réponses HTTP 403 |
 | 3.4 | Recherche, filtres, découverte et jaquettes | En cours | Recherche et filtres natifs d’Impulse. Jaquettes tierces et découverte restent à couvrir |
 | 3.5 | Téléchargement, mises à jour et provenance | Validé | Commit et SHA objet Git, export de Fate vérifié au SHA-256 depuis la fiche native. Liens FLiNG séparés |
 | 3.6 | Fusion par identifiant, alias, édition et plateforme en conservant les variantes | En cours | Titres normalisés, AppID Steam sur correspondance de nom non ambiguë. Identifiants multi-boutiques et alias complexes manquants |
@@ -44,6 +44,26 @@ Référence fonctionnelle, cahier des charges de la reprise. Les états ci-desso
 | 8.2 | Fmt, Clippy, tests, construction release et GitHub Actions | En cours | `.github/workflows/windows.yml`, preuves de validation à ajouter |
 | 8.3 | Tests en jeu sur plusieurs jeux, configurations et installation | À faire | Moteurs et jeux à valider, vérification MSI en environnement distinct |
 | 8.4 | Sources, dépôt, README, licences, binaire, portable, MSI, SHA-256, rapports et captures | En cours | Branche de reprise, `packaging/build.ps1`; pas de release officielle avant validation des exigences essentielles |
+
+## Exigences ajoutées en V2
+
+| ID V2 | Exigence | État | Mise en œuvre ou preuve attendue |
+| --- | --- | --- | --- |
+| 3.1 | Catalogue typé des mods, scripts et éditeurs de sauvegardes | En cours | 44 liens de guides, distincts des tables et trainers. Entrées de mods et scripts à faire |
+| 3.2 | Découverte autorisée, suggestions, dédoublonnage des miroirs et quarantaine | À faire | Rechercher sans téléchargement automatique, contrôler licence et provenance avant publication |
+| 3.3 | SDK de fournisseur, recherche périodique, ETag, quotas, reprise, exclusions et interface de gestion | En cours | Synchronisation et backoff existants. Reste à rendre la découverte et la gestion accessibles |
+| 4.1 | Éditeur de sauvegardes, scanner mémoire, mods, atelier de tables et IA intégrés aux composants Impulse FR/EN | En cours | Éditeur MZ relié au panneau natif. Autres interfaces à faire |
+| 6.1 | Fiches de jeux hors catalogue, installation manuelle, glisser-déposer, version, build, architecture, moteur et confiance | À faire | Ajouter la détection locale et l’édition de l’identification |
+| 6.2 | Adaptateurs indépendants et réversibles pour toutes les familles du §6, profils et diagnostics | En cours | src/mz_save.rs couvre l’argent d’une sauvegarde de bureau standard MZ. Aucun support en jeu confirmé pour un adaptateur |
+| 7.1 | Atelier CT avec inspection statique, édition, diff, fusion, vérification des types, références, scripts et dépendances | En cours | Inspection XML des tables enregistrées, repérage des scripts et fichiers intégrés. Édition, diff, fusion et analyse des dépendances à faire |
+| 7.2 | Scanner mémoire réutilisé, typage, filtres, historique, observation, édition et export | À faire | Tester dans des jeux de démonstration autorisés et documenter la portée |
+| 7.3 | IA locale facultative pour génération, adaptation, réparation et validation des CT | À faire | Gérer provenance, limites, absence de modèle, contrôle manuel, diff et rollback |
+| 8.1 | Éditeur de sauvegardes structuré, profils, prévisualisation, sauvegarde, export et restauration | Expérimental | .rmmzsave MZ standard, aperçu du montant et copie atomique sans écrasement. Autres valeurs et formats à faire |
+| 8.2 | Formats JSON, XML, RPG Maker, Ren’Py, Unity, Unreal et autres formats autorisés | En cours | Un sous-ensemble MZ de bureau. Identification par jeu et formats supplémentaires à documenter |
+| 8.3 | Gestion des mods, versions, dépendances, ordre, conflits, profils, sauvegarde et désinstallation | À faire | Étudier les chargeurs existants, tester conflits et restauration |
+| 9.1 | Recommandations pour trainers, tables, mods, éditeurs et fournisseurs | À faire | Étendre le classement existant aux catégories V2 avec des preuves par jeu et build |
+| 11.1 | Journal de reprise par jalon, commandes, résultats, blocages, prochaine action | Validé | [PROGRESS.md](PROGRESS.md) dans le dépôt |
+| 11.2 | Fixtures et parcours réels par famille, quotas, tables, mods, sauvegardes, IA avec et sans modèle | En cours | Fixtures des fournisseurs et du format MZ. Parcours en jeu, mods et IA à faire |
 
 ## Reprise
 

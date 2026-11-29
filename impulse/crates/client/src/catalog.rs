@@ -18,8 +18,9 @@ use futures::{
 };
 use model::{Game, Games, Ref, Snapshot, Source, SourceId, StoreId, Text};
 
+pub use fuce::TableSummary;
 use fuce::{Catalog, SteamGame, game_key};
-pub use fuce::{Entry, Provider, TABLE, TRAINER, engine_inventory, is_source_page, ranking};
+pub use fuce::{Entry, Provider, SAVE_EDITOR, TABLE, TRAINER, engine_inventory, is_source_page, mz_save, ranking};
 
 pub const SOURCE: &str = "fuce";
 pub fn browsable(game: &Game) -> bool {
@@ -82,6 +83,10 @@ impl CatalogSource {
 
     pub fn export(&self, entry: &Entry, destination: &Path) -> Result<()> {
         fuce::export_table(&self.directory.join("files"), entry, destination)
+    }
+
+    pub fn inspect(&self, entry: &Entry) -> Result<TableSummary> {
+        fuce::inspect_table(&self.directory.join("files"), entry)
     }
 
     pub fn directory(&self) -> &Path {

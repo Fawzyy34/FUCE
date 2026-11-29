@@ -1,6 +1,154 @@
 use std::collections::BTreeSet;
 
-use fuce::{Catalog, Entry, Provider, TABLE, TRAINER, download_table, game_key, scan_steam};
+use fuce::{
+    Catalog, Entry, Provider, SAVE_EDITOR, TABLE, TRAINER, download_table, game_key,
+    is_source_page, scan_steam,
+};
+
+fn seed() -> Vec<Entry> {
+    serde_json::from_str(include_str!(
+        "../impulse/crates/client/src/catalog_seed.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn save_editor_links_restrict_publisher_and_vetted_guides() {
+    let provider = Provider::by_name("Universal Save Editor").unwrap();
+    assert_eq!(provider.license(), Some("GPL-3.0"));
+    assert!(is_source_page(
+        "https://universalsaveeditor.com/darkwood-save-editor/"
+    ));
+    for rejected in [
+        "http://universalsaveeditor.com/darkwood-save-editor/",
+        "https://universalsaveeditor.com.evil.example/darkwood-save-editor/",
+        "https://universalsaveeditor.com/darkwood-save-editor/?download=1",
+        "https://universalsaveeditor.com/app/",
+        "https://universalsaveeditor.com/barotrauma-save-editor/",
+    ] {
+        assert!(
+            !is_source_page(rejected),
+            "unexpected publisher link: {rejected}"
+        );
+    }
+}
+
+#[test]
+fn embedded_catalog_contains_reviewed_sources() {
+    let seed = seed();
+    let tables: Vec<_> = seed.iter().filter(|entry| entry.kind == TABLE).collect();
+    let keys: BTreeSet<_> = tables.iter().map(|entry| game_key(&entry.game)).collect();
+    let digests: BTreeSet<_> = tables
+        .iter()
+        .filter_map(|entry| entry.digest.as_ref())
+        .collect();
+    let providers: BTreeSet<_> = seed.iter().map(|entry| &entry.provider).collect();
+    for (provider, expected) in [("xv", 3), ("pedroVril", 1)] {
+        let rows: Vec<_> = seed
+            .iter()
+            .filter(|entry| entry.provider == provider)
+            .collect();
+        assert_eq!(rows.len(), expected);
+        assert!(rows.iter().all(|entry| entry.kind == TABLE
+            && entry.page.as_deref().is_some_and(is_source_page)
+            && entry.digest.is_some()
+            && entry.revision.is_some()
+            && entry.path.is_none()));
+    }
+    let guides: Vec<_> = seed
+        .iter()
+        .filter(|entry| entry.kind == SAVE_EDITOR)
+        .collect();
+    assert_eq!(guides.len(), 44);
+    assert!(
+        guides
+            .iter()
+            .all(|entry| entry.provider == Provider::SaveEditor.name()
+                && entry.page.as_deref().is_some_and(is_source_page)
+                && entry.revision.is_some()
+                && entry.digest.is_none()
+                && entry.path.is_none())
+    );
+    for (id, canonical_game) in [
+        ("control", "Control Ultimate Edition"),
+        ("prey", "Prey"),
+        ("the-witcher-3", "The Witcher 3: Wild Hunt"),
+    ] {
+        let entry = guides.iter().find(|entry| entry.id == id).unwrap();
+        assert_eq!(entry.game, canonical_game);
+    }
+    println!(
+        "Embedded seed: {} providers, {} CT listings / {} hashes / {} normalized title keys, {} save-editor guides",
+        providers.len(),
+        tables.len(),
+        digests.len(),
+        keys.len(),
+        guides.len()
+    );
+}
+
+#[test]
+#[ignore = "requires public access to the publisher's pinned catalog"]
+fn live_save_editor_provider_matches_the_seed() {
+    let provider = Provider::SaveEditor;
+    let expected: Vec<_> = seed()
+        .into_iter()
+        .filter(|entry| entry.provider == provider.name())
+        .collect();
+    assert_eq!(expected.len(), 44);
+    let fetched = provider.fetch().unwrap();
+    assert_eq!(fetched, expected);
+
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("catalog.sqlite");
+    Catalog::open(&database)
+        .unwrap()
+        .replace(provider.name(), &fetched)
+        .unwrap();
+    let restored = Catalog::open(&database).unwrap().entries().unwrap();
+    assert_eq!(restored.len(), fetched.len());
+    assert!(restored.iter().all(|entry| fetched.contains(entry)));
+    assert!(download_table(&restored[0], directory.path()).is_err());
+    println!(
+        "Loaded and cached {} publisher guides from the pinned catalog",
+        restored.len()
+    );
+}
+
+#[test]
+#[ignore = "requires public GitHub table files"]
+fn added_sources_download_from_embedded_seed() {
+    let directory = tempfile::tempdir().unwrap();
+    let files = directory.path().join("files");
+    let catalog = Catalog::open(&directory.path().join("catalog.sqlite")).unwrap();
+    let rows: Vec<_> = seed()
+        .into_iter()
+        .filter(|entry| matches!(entry.provider.as_str(), "xv" | "pedroVril"))
+        .collect();
+    assert_eq!(rows.len(), 4);
+    for entry in rows {
+        let copy = download_table(&entry, &files).unwrap();
+        let bytes = std::fs::read(&copy.path).unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("<CheatTable"));
+        catalog
+            .record_file(&copy, &entry.game, &entry.title, TABLE, Some(&entry))
+            .unwrap();
+        let saved = catalog
+            .entries()
+            .unwrap()
+            .into_iter()
+            .find(|saved| saved.game == entry.game)
+            .unwrap();
+        let inspection = fuce::inspect_table(&files, &saved).unwrap();
+        assert!(inspection.entries > 0);
+        println!(
+            "{}: {} verified bytes, {} inspected entries",
+            entry.game,
+            bytes.len(),
+            inspection.entries
+        );
+    }
+}
 
 #[test]
 #[ignore = "requires public provider access; run manually"]
@@ -50,18 +198,37 @@ fn live_sources_and_download() {
 #[ignore = "requires the public FLiNG index and a pinned GitHub blob"]
 fn live_fling_listing_and_pinned_table_download() {
     let links = Provider::Fling.fetch().unwrap();
-    let games = links
+    let fling_keys = links
         .iter()
         .map(|entry| game_key(&entry.game))
-        .collect::<BTreeSet<_>>()
-        .len();
+        .collect::<BTreeSet<_>>();
     assert!(links.iter().all(|entry| entry.kind == TRAINER
         && entry.page.is_some()
         && entry.path.is_none()
         && entry.digest.is_none()));
     println!(
-        "FLiNG: {} public links, {games} normalized title keys",
-        links.len()
+        "FLiNG: {} public links, {} normalized title keys",
+        links.len(),
+        fling_keys.len()
+    );
+    let snapshots = seed();
+    let table_keys: BTreeSet<_> = snapshots
+        .iter()
+        .filter(|entry| entry.kind == TABLE)
+        .map(|entry| game_key(&entry.game))
+        .collect();
+    let guide_keys: BTreeSet<_> = snapshots
+        .iter()
+        .filter(|entry| entry.kind == SAVE_EDITOR)
+        .map(|entry| game_key(&entry.game))
+        .collect();
+    let trainer_or_table: BTreeSet<_> = table_keys.union(&fling_keys).cloned().collect();
+    println!(
+        "Normalized title keys: {} overall, {} trainer links or CT, {} in both FLiNG and CT, {} save-editor-only",
+        trainer_or_table.union(&guide_keys).count(),
+        trainer_or_table.len(),
+        table_keys.intersection(&fling_keys).count(),
+        guide_keys.difference(&trainer_or_table).count()
     );
 
     let entry = Entry {

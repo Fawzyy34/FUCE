@@ -1,7 +1,7 @@
 use std::{
     fs::{self, File},
     io::{self, Read, Seek},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result, ensure};
@@ -10,9 +10,9 @@ use sha2::{Digest, Sha256};
 use crate::{Entry, TABLE};
 
 const TABLE_LIMIT: u64 = 128 * 1024 * 1024;
+const INSPECT_LIMIT: u64 = 16 * 1024 * 1024;
 
-/// Exports a managed table after checking its digest. The destination must be new.
-pub fn export_table(files_dir: &Path, entry: &Entry, destination: &Path) -> Result<()> {
+fn managed_table<'a>(files_dir: &Path, entry: &'a Entry) -> Result<(PathBuf, &'a str)> {
     ensure!(
         entry.provider == "Local" && entry.kind == TABLE,
         "A saved table is required"
@@ -32,7 +32,75 @@ pub fn export_table(files_dir: &Path, entry: &Entry, destination: &Path) -> Resu
             && entry_id.next().is_some(),
         "Saved table digest does not match the catalog"
     );
+    Ok((files_dir.join(name), digest))
+}
 
+fn open_table(source: &Path) -> Result<File> {
+    ensure!(
+        fs::symlink_metadata(source)
+            .context("Saved table is unavailable")?
+            .is_file(),
+        "The saved table must be a regular file"
+    );
+    File::open(source).context("Could not read the saved table")
+}
+
+#[derive(Default)]
+pub struct TableSummary {
+    pub entries: usize,
+    pub lua_scripts: usize,
+    pub assembler_scripts: usize,
+    pub embedded_files: usize,
+}
+
+/// Reads a verified CT file as bounded XML and reports visible scripts and attachments.
+pub fn inspect_table(files_dir: &Path, entry: &Entry) -> Result<TableSummary> {
+    let (path, digest) = managed_table(files_dir, entry)?;
+    let mut bytes = Vec::new();
+    open_table(&path)?
+        .take(INSPECT_LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= INSPECT_LIMIT,
+        "Table inspection supports files up to 16 MiB"
+    );
+    ensure!(
+        format!("{:x}", Sha256::digest(&bytes)) == digest,
+        "Saved table failed SHA-256 verification"
+    );
+    let xml = std::str::from_utf8(&bytes).context("Table inspection requires UTF-8 XML")?;
+    let options = roxmltree::ParsingOptions {
+        nodes_limit: 200_000,
+        ..Default::default()
+    };
+    let document =
+        roxmltree::Document::parse_with_options(xml, options).context("Invalid CT XML")?;
+    let root = document.root_element();
+    ensure!(
+        root.has_tag_name("CheatTable"),
+        "This file has no CheatTable root"
+    );
+    let mut summary = TableSummary::default();
+    for node in root.descendants().filter(|node| node.is_element()) {
+        match node.tag_name().name() {
+            "CheatEntry" => summary.entries += 1,
+            "LuaScript" => summary.lua_scripts += 1,
+            "AssemblerScript" => summary.assembler_scripts += 1,
+            _ => {}
+        }
+    }
+    summary.embedded_files = root
+        .children()
+        .filter(|node| node.has_tag_name("Files"))
+        .flat_map(|node| node.children())
+        .filter(|node| node.is_element())
+        .count();
+    Ok(summary)
+}
+
+/// Exports a managed table after checking its digest. The destination must be new.
+pub fn export_table(files_dir: &Path, entry: &Entry, destination: &Path) -> Result<()> {
+    let (source, digest) = managed_table(files_dir, entry)?;
     ensure!(
         destination.is_absolute(),
         "Select an absolute export destination"
@@ -53,14 +121,7 @@ pub fn export_table(files_dir: &Path, entry: &Entry, destination: &Path) -> Resu
         "Select a regular file as the export destination"
     );
 
-    let source = files_dir.join(name);
-    ensure!(
-        fs::symlink_metadata(&source)
-            .context("Saved table is unavailable")?
-            .is_file(),
-        "The saved table must be a regular file"
-    );
-    let input = File::open(&source).context("Could not read the saved table")?;
+    let input = open_table(&source)?;
     let parent = destination
         .parent()
         .context("Missing destination directory")?;

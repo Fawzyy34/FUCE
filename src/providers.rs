@@ -8,6 +8,8 @@ use url::Url;
 
 use crate::{Entry, FileCopy, TABLE, TRAINER, copy_file, game_key};
 
+mod save_editor;
+
 const FLING: &str = "https://flingtrainer.com/all-trainers/";
 const INDEX_LIMIT: u64 = 8 * 1024 * 1024;
 const TABLE_LIMIT: u64 = 16 * 1024 * 1024;
@@ -29,6 +31,9 @@ pub enum Provider {
     Zoomdbz,
     Med0x,
     Ike9000e,
+    Xv,
+    PedroVril,
+    SaveEditor,
 }
 
 struct Repo {
@@ -37,7 +42,7 @@ struct Repo {
 }
 
 impl Provider {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 18] = [
         Self::Fling,
         Self::Mydev,
         Self::Minnowo,
@@ -53,6 +58,9 @@ impl Provider {
         Self::Zoomdbz,
         Self::Med0x,
         Self::Ike9000e,
+        Self::Xv,
+        Self::PedroVril,
+        Self::SaveEditor,
     ];
 
     pub fn name(self) -> &'static str {
@@ -72,6 +80,9 @@ impl Provider {
             Self::Zoomdbz => "zoomdbz",
             Self::Med0x => "Med0x",
             Self::Ike9000e => "ike9000e",
+            Self::Xv => "xv",
+            Self::PedroVril => "pedroVril",
+            Self::SaveEditor => "Universal Save Editor",
         }
     }
 
@@ -82,12 +93,15 @@ impl Provider {
     }
 
     pub fn license(self) -> Option<&'static str> {
-        self.repo().map(|repo| repo.license)
+        match self {
+            Self::SaveEditor => Some("GPL-3.0"),
+            _ => self.repo().map(|repo| repo.license),
+        }
     }
 
     fn repo(self) -> Option<Repo> {
         let (slug, license) = match self {
-            Self::Fling => return None,
+            Self::Fling | Self::SaveEditor => return None,
             Self::Mydev => ("bbfox0703/Mydev-Cheat-Engine-Tables", "GPL-3.0"),
             Self::Minnowo => ("Minnowo/cheat-engine-tables", "GPL-3.0"),
             Self::Pillars => ("DavidKendig/Cheat-Engine-Tables", "MIT"),
@@ -105,6 +119,8 @@ impl Provider {
             ),
             Self::Med0x => ("Med0x/CheatEngineProjects", "GPL-3.0"),
             Self::Ike9000e => ("ike9000e/Ninja-Gaiden-2-Cheat-List-Collection", "GPL-3.0"),
+            Self::Xv => ("xv/my-cheat-engine-tables", "Unlicense"),
+            Self::PedroVril => ("pedroVril/Cheat-Engine-tables-and-scripts", "MIT"),
         };
         Some(Repo { slug, license })
     }
@@ -246,6 +262,15 @@ impl Provider {
             {
                 "Ninja Gaiden II (Xbox 360 / Xenia)"
             }
+            Self::Xv => match path {
+                "tables/Aegis Defenders.CT" => "Aegis Defenders",
+                "tables/Escape From Tethys.CT" => "Escape From Tethys",
+                "tables/Retrowave.CT" => "Retrowave",
+                _ => return None,
+            },
+            Self::PedroVril if path == "Star-Wars-Jedi-Knight-Jedi-Academy/singler-player.CT" => {
+                "Star Wars Jedi Knight: Jedi Academy"
+            }
             _ => return None,
         };
         Some(game)
@@ -253,12 +278,16 @@ impl Provider {
 
     pub fn fetch(self) -> Result<Vec<Entry>> {
         let client = client()?;
-        match self.repo() {
-            Some(repo) => fetch_repo(&client, self, &repo),
-            None => {
+        match self {
+            Self::SaveEditor => save_editor::fetch(&client),
+            Self::Fling => {
                 let entries = parse_fling(&String::from_utf8(get(&client, FLING)?)?)?;
                 ensure!(entries.len() >= 100, "FLiNG listing appears incomplete");
                 Ok(entries)
+            }
+            _ => {
+                let repo = self.repo().context("Missing table repository")?;
+                fetch_repo(&client, self, &repo)
             }
         }
     }
@@ -489,6 +518,7 @@ pub fn is_source_page(page: &str) -> bool {
             && url.port().is_none()
             && match url.host_str() {
                 Some("flingtrainer.com") => url.path().starts_with("/trainer/"),
+                Some("universalsaveeditor.com") => save_editor::is_guide(&url),
                 Some("github.com") => Provider::ALL
                     .into_iter()
                     .filter_map(Provider::repo)
@@ -518,6 +548,12 @@ mod tests {
                 "INSIDE FreeCam",
                 "Unlicense",
                 "sashaok123/playdead-INSIDE-FreeCam",
+            ),
+            ("xv", "Unlicense", "xv/my-cheat-engine-tables"),
+            (
+                "pedroVril",
+                "MIT",
+                "pedroVril/Cheat-Engine-tables-and-scripts",
             ),
         ];
         for (name, license, slug) in wanted {
@@ -550,6 +586,29 @@ mod tests {
         ] {
             assert_eq!(provider.game_for_path(path), None);
         }
+    }
+
+    #[test]
+    fn authored_sources_use_only_reviewed_table_paths() {
+        let xv = Provider::by_name("xv").unwrap();
+        for game in ["Aegis Defenders", "Escape From Tethys", "Retrowave"] {
+            assert_eq!(xv.game_for_path(&format!("tables/{game}.CT")), Some(game));
+        }
+        assert_eq!(xv.game_for_path("tables/Another Game.CT"), None);
+
+        let pedro = Provider::by_name("pedroVril").unwrap();
+        assert_eq!(
+            pedro.game_for_path("Star-Wars-Jedi-Knight-Jedi-Academy/singler-player.CT"),
+            Some("Star Wars Jedi Knight: Jedi Academy")
+        );
+        assert_eq!(
+            pedro.game_for_path("Cheat-engine-tutorial-game/cheat-engine-tutorial-game.CT"),
+            None
+        );
+        assert_eq!(
+            pedro.game_for_path("Star-Wars-Jedi-Knight-Jedi-Academy/multiplayer.CT"),
+            None
+        );
     }
 
     #[test]

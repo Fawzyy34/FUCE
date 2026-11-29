@@ -1,9 +1,11 @@
 //! External offers use the existing page, typography, and buttons.
 
+mod mz;
+
 use std::{collections::BTreeMap, sync::Arc};
 
 use blocking::unblock;
-use client::catalog::{CatalogSource, Entry, Provider, TABLE, engine_inventory, is_source_page};
+use client::catalog::{CatalogSource, Entry, Provider, SAVE_EDITOR, TABLE, TableSummary, engine_inventory, is_source_page};
 use futures::{StreamExt, stream};
 use gpui_kit::{
     App, Context, Div, Entity, Global, IntoElement, PathPromptOptions, Render, Role, SharedString, Window,
@@ -35,9 +37,13 @@ const IMPORTED: Key = Key("fuce-imported");
 const DESC: Key = Key("fuce-catalog-description");
 const UNKNOWN: Key = Key("fuce-compatibility-unknown");
 const OPEN: Key = Key("fuce-publisher");
+const SAVE_KIND: Key = Key("fuce-save-editor-kind");
+const SAVE_GUIDE: Key = Key("fuce-save-editor-guide");
 const DOWNLOAD: Key = Key("fuce-download-table");
 const EXPORT: Key = Key("fuce-export-table");
 const EXPORTED: Key = Key("fuce-exported");
+const INSPECT: Key = Key("fuce-inspect-table");
+const INSPECTED: Key = Key("fuce-inspection-summary");
 const BUSY: Key = Key("fuce-file-working");
 const TABLE_NOTE: Key = Key("fuce-table-note");
 const ENGINES: Key = Key("fuce-engines");
@@ -61,10 +67,12 @@ pub(super) struct CatalogPanel {
     working: bool,
     message: Option<Result<Key, String>>,
     engines: Option<engine_inventory::WandInventory>,
+    saves: Entity<mz::SavePanel>,
+    inspection: Option<(String, TableSummary)>,
 }
 
 impl CatalogPanel {
-    pub fn new(library: Entity<Library>, cx: &mut Context<Self>) -> Self {
+    pub fn new(library: Entity<Library>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
         let mut panel = Self {
             library,
@@ -74,6 +82,8 @@ impl CatalogPanel {
             working: false,
             message: None,
             engines: None,
+            saves: cx.new(|cx| mz::SavePanel::new(window, cx)),
+            inspection: None,
         };
         panel.refresh(false, cx);
         cx.spawn(async move |view, cx| {
@@ -175,15 +185,46 @@ impl CatalogPanel {
         .detach();
     }
 
+    fn inspect(&mut self, table: Entry, cx: &mut Context<Self>) {
+        if self.working {
+            return;
+        }
+        self.working = true;
+        self.message = None;
+        self.inspection = None;
+        cx.notify();
+        let source = self.source.clone();
+        cx.spawn(async move |view, cx| {
+            let result = unblock(move || source.inspect(&table).map(|summary| (table.id, summary))).await;
+            let _ = view.update(cx, |panel, cx| {
+                panel.working = false;
+                match result {
+                    Ok(inspection) => panel.inspection = Some(inspection),
+                    Err(error) => panel.message = Some(Err(format!("{error:#}"))),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn entry(&self, entry: Entry, index: usize, cx: &mut Context<Self>) -> Div {
-        let label = format!("{} / {}", entry.provider, entry.kind);
+        let save = entry.kind == SAVE_EDITOR;
+        let kind = if save { t(cx, SAVE_KIND) } else { entry.kind.clone().into() };
+        let label = format!("{} / {}", entry.provider, kind);
         let title = entry.title.clone();
+        let inspected = self.inspection.as_ref().filter(|(id, _)| id == &entry.id).map(|(_, info)| inspection_text(info, cx));
         let mut actions = h_flex().gap(px(8.)).flex_wrap();
         if let Some(page) = entry.page.clone().filter(|value| is_source_page(value)) {
-            actions = actions.child(control(t(cx, OPEN), ("source-page", index)).on_click(move |_, _, cx| cx.open_url(&page)));
+            let caption = if save { SAVE_GUIDE } else { OPEN };
+            actions = actions.child(control(t(cx, caption), ("source-page", index)).on_click(move |_, _, cx| cx.open_url(&page)));
         }
         if entry.kind == TABLE && !self.working {
             if entry.provider == "Local" && entry.path.is_some() {
+                let table = entry.clone();
+                actions = actions.child(control(t(cx, INSPECT), ("inspect-table", index)).on_click(cx.listener(move |panel, _, _, cx| {
+                    panel.inspect(table.clone(), cx);
+                })));
                 actions = actions.child(control(t(cx, EXPORT), ("export-table", index)).on_click(cx.listener(move |panel, _, _, cx| {
                     if panel.working {
                         return;
@@ -220,7 +261,21 @@ impl CatalogPanel {
             .child(mono(label, TYPE_CAPTION).text_color(rgb(DIM)))
             .child(div().text_color(rgb(TEXT)).child(title))
             .child(actions)
+            .children(inspected.map(|text| mono(text, TYPE_CAPTION).text_color(rgb(DIM))))
     }
+}
+
+fn inspection_text(info: &TableSummary, cx: &App) -> SharedString {
+    tf(
+        cx,
+        INSPECTED,
+        &[
+            ("entries", Arg::Str(&info.entries.to_string())),
+            ("lua", Arg::Str(&info.lua_scripts.to_string())),
+            ("aa", Arg::Str(&info.assembler_scripts.to_string())),
+            ("files", Arg::Str(&info.embedded_files.to_string())),
+        ],
+    )
 }
 
 fn control(label: SharedString, id: impl Into<gpui_kit::ElementId>) -> gpui_kit::Stateful<Div> {
@@ -298,6 +353,6 @@ impl Render for CatalogPanel {
                 );
             }
         }
-        body.child(progress)
+        body.child(self.saves.clone()).child(progress)
     }
 }

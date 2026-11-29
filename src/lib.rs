@@ -1,5 +1,6 @@
 pub mod engine_inventory;
 mod external_files;
+pub mod mz_save;
 mod providers;
 pub mod ranking;
 mod steam;
@@ -14,6 +15,7 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 pub const TABLE: &str = "CT";
 pub const TRAINER: &str = "EXE";
+pub const SAVE_EDITOR: &str = "SAVE";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Entry {
@@ -45,4 +47,4 @@ pub fn game_key(name: &str) -> String {
     key.truncate(key.trim_end().len());
     key
 }
-pub use external_files::export_table;
+pub use external_files::{TableSummary, export_table, inspect_table};

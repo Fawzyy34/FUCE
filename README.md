@@ -6,9 +6,19 @@ Fawzy Ultimate Cheat Engine est un catalogue Windows x64 de trainers et de table
 
 Le ZIP portable active le stockage dans son dossier `data` grâce à `portable.flag`. Sans ce marqueur, FUCE utilise `%LOCALAPPDATA%\FUCE` pour le catalogue et son sous-dossier `Impulse` pour les préférences de cette interface.
 
-Le champ de recherche d’Impulse ouvre le catalogue, également accessible par **Ctrl+K**. Les sources se synchronisent au démarrage, avec un délai d’une heure avant de réessayer automatiquement une source. La synchronisation manuelle reste disponible. Un index initial de métadonnées permet de chercher même en cas d’indisponibilité réseau. Dans la fiche du jeu, le panneau des sources propose les liens FLiNG et le téléchargement des tables GitHub. Une table enregistrée peut être exportée pour être ouverte dans Cheat Engine, après vérification de son empreinte locale. Les tables peuvent contenir des scripts. Les exécutables importés sont conservés sous une extension d’archive.
+Le champ de recherche d’Impulse ouvre le catalogue, également accessible par **Ctrl+K**. Les sources se synchronisent au démarrage, avec un délai d’une heure avant de réessayer automatiquement une source. La synchronisation manuelle reste disponible. Un index initial de métadonnées permet de chercher même en cas d’indisponibilité réseau. Dans la fiche du jeu, le panneau des sources propose les liens FLiNG, les guides Universal Save Editor disponibles et le téléchargement des tables GitHub. Une table enregistrée peut être exportée pour être ouverte dans Cheat Engine, après vérification de son empreinte locale. Les tables peuvent contenir des scripts. Les exécutables importés sont conservés sous une extension d’archive.
 
 Le panneau des sources montre aussi les versions Wand détectées en lecture seule. Le code amont du moteur Wand reste dans l’historique et le dossier importé. Sa connexion, l’exécution de trainers et la compatibilité en jeu restent à établir. Consulter le [suivi du cahier des charges](REQUIREMENTS.md), l’[inventaire des sources](docs/sources.md), le [diagnostic Wand](docs/wand-diagnostic.md) et la [matrice](docs/compatibilite.md).
+
+Le [cahier des charges V2](FUCE_prompt_V2_universel.md) et le [journal de reprise](PROGRESS.md) sont versionnés avec le code.
+
+**Inspecter la table** vérifie l’empreinte locale d’un fichier CT enregistré et affiche le nombre d’entrées, de blocs Lua et Auto Assembler et de fichiers intégrés. L’analyse lit le XML UTF-8 jusqu’à 16 Mio sans exécuter les scripts. Ces compteurs ne permettent pas d’établir l’innocuité du fichier.
+
+### Éditer une sauvegarde RPG Maker MZ
+
+Depuis l’accueil, ouvre **Éditeur de sauvegarde RPG Maker MZ** et sélectionne un fichier de partie .rmmzsave. Ferme le jeu avant l’opération. Saisis le nouveau montant d’argent, vérifie l’aperçu et exporte la copie sous un nouveau nom. Garde le fichier d’origine pour pouvoir revenir en arrière. Le jeu attend son nom de slot habituel si tu places la copie dans le dossier des sauvegardes.
+
+Adaptateur expérimental pour le format de bureau standard étudié dans [les scripts MZ](https://github.com/stak/rmmz-corescript/tree/5ecc09ae5170c6aee71c7d9513e553e3dbea116b). Les formats personnalisés par des plugins restent à vérifier.
 
 ## Construire
 
