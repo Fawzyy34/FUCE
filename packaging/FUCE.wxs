@@ -1,0 +1,33 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="FUCE" Manufacturer="FUCE" Version="$(var.Version)"
+           UpgradeCode="{16AD4457-A265-4F79-B14A-ECFC079CB0ED}" Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FUCE is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Feature Id="Main" Title="FUCE" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="InstallDir" Name="FUCE" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="{39E3408B-7935-4DEF-903E-978C623A64BE}">
+        <Shortcut Id="FuceShortcut" Name="FUCE" Target="[InstallDir]FUCE.exe" WorkingDirectory="InstallDir" />
+        <RegistryValue Root="HKCU" Key="Software\FUCE" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <ComponentGroup Id="ApplicationFiles" Directory="InstallDir">
+      <Component Id="Executable" Guid="{7F6ABBB5-6FF4-4D1F-B5A5-B3D06FCF56D0}">
+        <File Id="FuceExe" Source="$(var.Stage)\FUCE.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="License" Guid="{491A069E-04F4-443E-9EF8-349272FC80CD}">
+        <File Source="$(var.Stage)\LICENSE" KeyPath="yes" />
+      </Component>
+      <Component Id="Notices" Guid="{F19AE398-ED84-407C-AEB1-3E88F24EA210}">
+        <File Source="$(var.Stage)\THIRD-PARTY.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Package>
+</Wix>
