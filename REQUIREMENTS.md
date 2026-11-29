@@ -8,25 +8,25 @@ Référence fonctionnelle, cahier des charges de la reprise. Les états ci-desso
 | 1.2 | GPL, gratuité, absence de compte FUCE, d’abonnement, de publicité et de télémétrie ajoutée | Implémenté non testé | `LICENSE`, `impulse/LICENSE`, composition locale sans compte |
 | 1.3 | Usage solo | Implémenté non testé | Sources et outils destinés aux jeux solo. Aucune intégration anti-cheat activée |
 | 2.1 | Réutilisation directe du code d’Impulse et historique récupérable | Validé | Import `bb44843`, second parent `447bfce`, arbres Git identiques |
-| 2.2 | Fusion du cache et des fournisseurs FUCE 0.1.0 | Implémenté non testé | `src/store.rs`, `impulse/crates/client/src/catalog.rs` |
+| 2.2 | Fusion du cache et des fournisseurs FUCE 0.1.0 | Validé | SQLite, registre et fiche testés sur le portable Windows 11 |
 | 2.3 | Fusion d’autres projets selon licences et recherche sur forks et composants | En cours | `docs/sources.md`, dépendances upstream GPUI, sources CT sous licences vérifiées |
 | 3.1 | Vérification des licences, périmètres et provenance des sources | En cours | Inventaire et exclusions dans `docs/sources.md` |
-| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Implémenté non testé | `impulse/crates/shell/src/page/catalog.rs` |
-| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Implémenté non testé | Transactions SQLite et index de métadonnées issues des dépôts sous licence |
+| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Validé | Démarrage propre et 15 résultats enregistrés dans `sync_log` |
+| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Validé | 223 entrées embarquées, transactions SQLite testées et catalogue conservé lors de réponses HTTP 403 |
 | 3.4 | Recherche, filtres, découverte et jaquettes | En cours | Recherche et filtres natifs d’Impulse. Jaquettes tierces et découverte restent à couvrir |
-| 3.5 | Téléchargement, mises à jour et provenance | Implémenté non testé | Tables suivies au commit Git, SHA objet + SHA-256 local. Liens FLiNG séparés |
+| 3.5 | Téléchargement, mises à jour et provenance | Validé | Commit et SHA objet Git, export de Fate vérifié au SHA-256 depuis la fiche native. Liens FLiNG séparés |
 | 3.6 | Fusion par identifiant, alias, édition et plateforme en conservant les variantes | En cours | Titres normalisés, AppID Steam sur correspondance de nom non ambiguë. Identifiants multi-boutiques et alias complexes manquants |
 | 3.7 | Benchmark daté, en catégories distinctes, première place démontrée | En cours | `docs/sources.md`. Supériorité non établie |
 | 3.8 | Wand, XiaoXing, GCM, Fearless, Open Cheat Tables, Hexorg, MBRKiNG, Mydev, Sugirukun, MrAntiFun, GamePressure, Cheat Evolution, GameCopyWorld et autres | En cours | Couverture et obstacles détaillés dans `docs/sources.md` |
-| 4.1 | Réutilisation du thème d’origine, GPUI, navigation, dispositions, animations, ressources et contrôles Impulse | Implémenté non testé | `impulse/crates/shell` importé, nouveau panneau dans la page amont |
-| 4.2 | Accueil explicite et index disponible au premier lancement | Implémenté non testé | Index initial et progression dans le panneau |
+| 4.1 | Réutilisation du thème d’origine, GPUI, navigation, dispositions, animations, ressources et contrôles Impulse | En cours | Thème, disposition et recherche comparés à l’amont. Contrôles en jeu non testés |
+| 4.2 | Accueil explicite et index disponible au premier lancement | Validé | Démarrage du portable avec catalogue et fiche dès la première ouverture |
 | 4.3 | Fiches jeux, favoris, réglages et diagnostics, FR/EN | Implémenté non testé | Vues d’Impulse et clés `fuce-*` dans les catalogues Fluent |
 | 4.4 | Écrans spécialisés moteurs, compatibilités, historique et téléchargements | En cours | Les actions sont sur la fiche et les sources sur la page. Historique spécialisé à faire |
-| 4.5 | Comparaison de captures sur des exécutables lancés | En cours | Preuve à référencer dans le rapport de validation |
+| 4.5 | Comparaison de captures sur des exécutables lancés | Validé | Captures Impulse 0.7.0 et FUCE sur le même poste, rapport de validation |
 | 5.1 | Tables utilisables avec Cheat Engine et imports locaux | En cours | Téléchargement et export CT intègre, moteur tiers à ouvrir explicitement. Compatibilité d’une table à vérifier |
 | 5.2 | Trainers autonomes FLiNG et autres utilisables depuis la fiche | À faire | FLiNG redirige vers l’éditeur. Les imports EXE restent archivés |
 | 5.3 | Diagnostic Wand 12.75.0, Tophat et cause racine | Bloqué | `docs/wand-diagnostic.md`. Manifeste stable repéré, paire officielle 12.50/12.75 et journal reproductible manquants. Alternative native Wand et CT |
-| 5.4 | Détection des versions Wand et distinction stable/bêta | Implémenté non testé | `src/engine_inventory.rs`, `page/catalog.rs`. Tests ciblés et détection réelle du module documentés séparément |
+| 5.4 | Détection des versions Wand et distinction stable/bêta | Validé | Trois tests ciblés et détection réelle de Wand 12.76.0-beta00. L’inventaire ne valide aucune compatibilité |
 | 5.5 | Versions officielles autorisées, isolation, déduplication, diagnostics et nettoyage confirmé | En cours | Inventaire en lecture seule. Téléchargement et gestion des versions non intégrés |
 | 5.6 | Sélection, 12.50.0 en secours Nine Sols, basculement et rollback | À faire | Compatibilité Nine Sols rapportée uniquement. Les données par jeu/build/moteur/FUCE sont nécessaires |
 | 6.1 | Classement 35/25/20/10/10, étoiles et justification | Expérimental | `src/ranking.rs`, calcul et garde-fous testés en isolation. Données de compatibilité vérifiées absentes |

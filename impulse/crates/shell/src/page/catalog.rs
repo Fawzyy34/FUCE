@@ -29,6 +29,7 @@ const UPDATE: Key = Key("fuce-update");
 const SOURCE_PROGRESS: Key = Key("fuce-source-progress");
 const SOURCE_DONE: Key = Key("fuce-source-done");
 const SOURCE_FAILED: Key = Key("fuce-source-failed");
+const SOURCE_RECENT: Key = Key("fuce-source-recent");
 const IMPORT: Key = Key("fuce-import");
 const IMPORTED: Key = Key("fuce-imported");
 const DESC: Key = Key("fuce-catalog-description");
@@ -40,6 +41,8 @@ const EXPORTED: Key = Key("fuce-exported");
 const BUSY: Key = Key("fuce-file-working");
 const TABLE_NOTE: Key = Key("fuce-table-note");
 const ENGINES: Key = Key("fuce-engines");
+const DIAGNOSTICS: Key = Key("fuce-export-diagnostics");
+const DIAGNOSTICS_DONE: Key = Key("fuce-diagnostics-exported");
 const ENGINE_EMPTY: Key = Key("fuce-engines-empty");
 const ENGINE_FOUND: Key = Key("fuce-engine-found");
 
@@ -53,7 +56,7 @@ pub(crate) fn register(catalog: Arc<CatalogSource>, cx: &mut App) {
 pub(super) struct CatalogPanel {
     library: Entity<Library>,
     source: Arc<CatalogSource>,
-    providers: BTreeMap<&'static str, Result<usize, String>>,
+    providers: BTreeMap<&'static str, Result<Option<usize>, ()>>,
     updating: bool,
     working: bool,
     message: Option<Result<Key, String>>,
@@ -72,7 +75,7 @@ impl CatalogPanel {
             message: None,
             engines: None,
         };
-        panel.refresh(cx);
+        panel.refresh(false, cx);
         cx.spawn(async move |view, cx| {
             let found = unblock(engine_inventory::scan_wand).await;
             let _ = view.update(cx, |panel, cx| {
@@ -84,7 +87,7 @@ impl CatalogPanel {
         panel
     }
 
-    fn refresh(&mut self, cx: &mut Context<Self>) {
+    fn refresh(&mut self, manual: bool, cx: &mut Context<Self>) {
         if self.updating {
             return;
         }
@@ -95,8 +98,8 @@ impl CatalogPanel {
             let mut jobs = stream::iter(Provider::ALL.iter().copied().map(|provider| {
                 let source = source.clone();
                 async move {
-                    let result = unblock(move || source.synchronize(provider)).await;
-                    (provider.name(), result.map_err(|error| format!("{error:#}")))
+                    let result = unblock(move || source.synchronize(provider, manual)).await;
+                    (provider.name(), result.map_err(|_| ()))
                 }
             }))
             .buffer_unordered(5);
@@ -131,6 +134,19 @@ impl CatalogPanel {
         self.job(IMPORTED, cx, async move {
             let Some(path) = pick.await??.and_then(|paths| paths.into_iter().next()) else { return Ok(false) };
             unblock(move || source.import(&path, game.as_deref())).await?;
+            Ok(true)
+        });
+    }
+
+    fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
+        if self.working {
+            return;
+        }
+        let source = self.source.clone();
+        let pick = cx.prompt_for_new_path(source.directory(), Some("FUCE-diagnostics.json"));
+        self.job(DIAGNOSTICS_DONE, cx, async move {
+            let Some(destination) = pick.await?? else { return Ok(false) };
+            unblock(move || source.write_diagnostics(&destination)).await?;
             Ok(true)
         });
     }
@@ -173,9 +189,7 @@ impl CatalogPanel {
                         return;
                     }
                     let source = panel.source.clone();
-                    let root = panel.source.diagnostics();
-                    let Some(directory) = root.parent() else { return };
-                    let pick = cx.prompt_for_new_path(directory, Some("table.CT"));
+                    let pick = cx.prompt_for_new_path(source.directory(), Some("table.CT"));
                     let row = entry.clone();
                     panel.job(EXPORTED, cx, async move {
                         let Some(destination) = pick.await?? else { return Ok(false) };
@@ -229,10 +243,16 @@ impl Render for CatalogPanel {
                     .gap(px(8.))
                     .flex_wrap()
                     .when(!self.updating, |buttons| {
-                        buttons.child(control(t(cx, UPDATE), "refresh-fuce").on_click(cx.listener(|panel, _, _, cx| panel.refresh(cx))))
+                        buttons
+                            .child(control(t(cx, UPDATE), "refresh-fuce").on_click(cx.listener(|panel, _, _, cx| panel.refresh(true, cx))))
                     })
                     .when(!self.working, |buttons| {
-                        buttons.child(control(t(cx, IMPORT), "import-fuce").on_click(cx.listener(|panel, _, _, cx| panel.import(cx))))
+                        buttons
+                            .child(control(t(cx, IMPORT), "import-fuce").on_click(cx.listener(|panel, _, _, cx| panel.import(cx))))
+                            .child(
+                                control(t(cx, DIAGNOSTICS), "diagnostics-fuce")
+                                    .on_click(cx.listener(|panel, _, _, cx| panel.export_diagnostics(cx))),
+                            )
                     }),
             )
             .children(message.map(|value| mono(value, TYPE_BODY).text_color(rgb(TEXT_2))))
@@ -257,8 +277,9 @@ impl Render for CatalogPanel {
         }
         for (source, result) in &self.providers {
             let message = match result {
-                Ok(count) => tf(cx, SOURCE_DONE, &[("name", Arg::Str(source)), ("count", Arg::Str(&count.to_string()))]),
-                Err(error) => tf(cx, SOURCE_FAILED, &[("name", Arg::Str(source)), ("error", Arg::Str(error))]),
+                Ok(Some(count)) => tf(cx, SOURCE_DONE, &[("name", Arg::Str(source)), ("count", Arg::Str(&count.to_string()))]),
+                Ok(None) => tf(cx, SOURCE_RECENT, &[("name", Arg::Str(source))]),
+                Err(()) => tf(cx, SOURCE_FAILED, &[("name", Arg::Str(source))]),
             };
             progress = progress.child(mono(message, TYPE_CAPTION).text_color(rgb(DIM)));
         }

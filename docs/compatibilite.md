@@ -15,6 +15,8 @@ Le build de Nine Sols, la liste exhaustive des versions intermédiaires testées
 
 ## FUCE 0.1.0
 
+Cette section conserve le relevé historique de la préversion.
+
 | Surface | Statut |
 | --- | --- |
 | Windows 11 x64 | Application et catalogue testés en local. Voir le rapport de validation livré avec la release. |
@@ -25,3 +27,16 @@ Le build de Nine Sols, la liste exhaustive des versions intermédiaires testées
 | Tables CT | Téléchargement et intégrité testés sur une table. Exécution inconnue. |
 | Trainers autonomes | Import et stockage opaque. Exécution inconnue. |
 | Wand et Tophat | Versions ci-dessus rapportées pour Nine Sols. Aucune prise en charge intégrée. |
+
+## Branche de reprise Impulse
+
+| Surface | État constaté |
+| --- | --- |
+| Windows 11 x64 | Impulse 0.7.0 et FUCE lancés. Vérification de l’interface à partir des captures des deux exécutables |
+| Windows 10 x64 et autres configurations | À tester |
+| Catalogue et cache | 15 sources et 921 titres normalisés dans le relevé. Le cache reste accessible après refus GitHub |
+| Steam | Au moins une correspondance réelle avec jaquette observée dans la barre latérale d’Impulse. Build de jeu non établi pour cette fiche |
+| Table Fate | Téléchargement et export validés. Exécution et compatibilité en jeu inconnues |
+| Wand | Inventaire local en lecture seule. Wand 12.76.0-beta00 détecté. La 12.75.0 figure au manifeste stable de l’éditeur |
+| Tophat, trainers autonomes, autres moteurs | Aucune exécution confirmée dans cette branche |
+| MSI | Charge utile extraite et comparée au portable. Installation en environnement vierge non testée |

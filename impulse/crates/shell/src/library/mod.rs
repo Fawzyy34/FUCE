@@ -353,7 +353,7 @@ fn switched(cx: &mut Context<Library>) {
 fn listen(registry: &Arc<Registry>, cx: &mut Context<Library>) -> Task<()> {
     let mut games = registry.games();
     cx.spawn(async move |library, cx| {
-        let mut have_copy = false;
+        let mut have_copy = library.read_with(cx, |library, _| matches!(library.list, Load::Ready(_))).unwrap_or(false);
         while let Some(snapshot) = games.next().await {
             match snapshot {
                 Snapshot::Cached(Some(all)) | Snapshot::Fresh(Ok(all)) => {

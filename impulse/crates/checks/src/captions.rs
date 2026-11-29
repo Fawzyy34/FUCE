@@ -58,6 +58,13 @@ const NAMES: &[&str] = &[
     "IMPULSE",
     // The brand before the version in the status bar.
     "IMPULSE ",
+    "FUCE",
+    "FUCE ",
+    // Repository slug, internal provider id and suggested output filenames.
+    "Fawzyy34/FUCE",
+    "Local",
+    "FUCE-diagnostics.json",
+    "table.CT",
 ];
 
 /// A string literal outside tests and attributes: its line and the call it is an argument of.

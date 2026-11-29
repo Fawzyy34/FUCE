@@ -87,7 +87,7 @@ fn version(updates: &Entity<Updates>) -> impl IntoElement {
         .text_color(rgb(GHOST))
         .hover(|style| style.text_color(rgb(DIM)))
         .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.present(Mode::Changelog, cx)))
-        .child(mono(concat!("IMPULSE ", env!("CARGO_PKG_VERSION")), TYPE_LABEL))
+        .child(mono(concat!("FUCE ", env!("CARGO_PKG_VERSION")), TYPE_LABEL))
 }
 
 /// The project's places, one click from anywhere; support rests in the accent.

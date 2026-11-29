@@ -116,7 +116,7 @@ picker-trainer-title = CHOISIR UN TRAINER
 picker-trainer = SES AUTRES BOUTIQUES D'ABORD, PUIS PAR NOM : UN TRAINER D'UNE AUTRE VERSION PEUT NE PAS CONVENIR
 picker-in-use = UTILISÉ
 picker-find-title = TROUVER UN JEU
-picker-find = TOUS LES TRAINERS PAR NOM · ↑ ↓ POUR CHOISIR, ENTRÉE POUR OUVRIR
+picker-find = JEUX DU CATALOGUE PAR NOM · ↑ ↓ POUR CHOISIR, ENTRÉE POUR OUVRIR
 
 ## Cheats
 
@@ -547,7 +547,9 @@ fuce-sources = SOURCES DU CATALOGUE
 fuce-update = SYNCHRONISER LES SOURCES
 fuce-source-progress = Synchronisation des fournisseurs ({$done}/{$total})…
 fuce-source-done = {$name} · {$count} références actualisées
-fuce-source-failed = {$name} · références précédentes conservées · {$error}
+fuce-source-failed = {$name} · échec de l’actualisation, voir les diagnostics
+fuce-source-recent = {$name} · vérification récente
+fuce-external-offers = OFFRES EXTERNES
 fuce-import = IMPORTER UN FICHIER
 fuce-imported = Fichier enregistré dans la bibliothèque locale.
 fuce-catalog-description = Le champ en haut ouvre le catalogue. Chaque source se synchronise séparément. Les références en cache restent disponibles hors ligne.
@@ -559,5 +561,7 @@ fuce-exported = Table exportée. Ouvre-la dans l’éditeur externe de ton choix
 fuce-file-working = Opération sur le fichier en cours…
 fuce-table-note = Une table Cheat Engine peut contenir des scripts exécutables.
 fuce-engines = INSTALLATIONS WAND / WEMOD DÉTECTÉES
+fuce-export-diagnostics = EXPORTER LES DIAGNOSTICS
+fuce-diagnostics-exported = Le fichier de diagnostics a été enregistré.
 fuce-engines-empty = Aucune installation Wand ou WeMod enregistrée.
 fuce-engine-found = {$name} · {$version} · version installée, compatibilité à vérifier

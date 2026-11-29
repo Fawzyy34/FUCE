@@ -113,7 +113,7 @@ fn write_zone_marker(source: &Path, staged: &Path) -> Result<()> {
         }
         // Legacy imports may have lost their original Windows zone marker.
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            output.write_all(b"[ZoneTransfer]\r\nZoneId=3\r\n")?;
+            output.write_all(b"[ZoneTransfer]\r\nZoneId=4\r\n")?;
         }
         Err(error) => {
             return Err(error).context("Could not read the saved table's Windows security zone");
@@ -152,7 +152,7 @@ mod tests {
         #[cfg(windows)]
         assert_eq!(
             fs::read(zone_stream(&destination)).unwrap(),
-            b"[ZoneTransfer]\r\nZoneId=3\r\n"
+            b"[ZoneTransfer]\r\nZoneId=4\r\n"
         );
 
         fs::write(&destination, b"existing file").unwrap();

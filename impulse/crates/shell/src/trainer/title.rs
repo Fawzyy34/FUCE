@@ -30,6 +30,7 @@ pub fn title(trainers: &Trainers, game: &Game, size: f32, cx: &App) -> Div {
 fn meta(trainers: &Trainers, game: &Game, cx: &App) -> impl IntoElement {
     let slash = || mono("/", TYPE_SMALL).text_color(rgb(GHOST));
     let mods = match game.support {
+        Support::NoTrainer if game.source.id.source().as_str() == client::catalog::SOURCE => t(cx, i18n::Key("fuce-external-offers")),
         Support::NoTrainer => t(cx, key::TRAINER_NONE),
         // The catalog count, until the trainer itself is there.
         _ => {

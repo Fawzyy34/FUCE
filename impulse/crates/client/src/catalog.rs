@@ -4,7 +4,10 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, RwLock},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use anyhow::{Context, Result, ensure};
@@ -19,16 +22,22 @@ use fuce::{Catalog, SteamGame, game_key};
 pub use fuce::{Entry, Provider, TABLE, TRAINER, engine_inventory, is_source_page, ranking};
 
 pub const SOURCE: &str = "fuce";
+pub fn browsable(game: &Game) -> bool {
+    game.trainer.is_some() || game.id.source().as_str() == SOURCE
+}
+
+type Rows = BTreeMap<String, Vec<Entry>>;
 
 pub struct CatalogSource {
     directory: PathBuf,
     id: SourceId,
-    loaded: Arc<RwLock<BTreeMap<String, Vec<Entry>>>>,
+    loaded: Arc<RwLock<(u64, Rows)>>,
+    next: AtomicU64,
 }
 
 impl CatalogSource {
     pub fn new(directory: PathBuf) -> Self {
-        Self { directory, id: SourceId::new(SOURCE).expect("static source ID"), loaded: Arc::default() }
+        Self { directory, id: SourceId::new(SOURCE).expect("static source ID"), loaded: Arc::default(), next: AtomicU64::new(1) }
     }
 
     fn database(directory: &Path) -> Result<Catalog> {
@@ -40,10 +49,13 @@ impl CatalogSource {
         if game.source() != &self.id {
             return Vec::new();
         }
-        self.loaded.read().unwrap_or_else(std::sync::PoisonError::into_inner).get(game.id()).cloned().unwrap_or_default()
+        self.loaded.read().unwrap_or_else(std::sync::PoisonError::into_inner).1.get(game.id()).cloned().unwrap_or_default()
     }
 
-    pub fn synchronize(&self, provider: Provider) -> Result<usize> {
+    pub fn synchronize(&self, provider: Provider, manual: bool) -> Result<Option<usize>> {
+        if !manual && Self::database(&self.directory)?.recently_attempted(provider.name())? {
+            return Ok(None);
+        }
         let result = provider.fetch().and_then(|entries| {
             let count = entries.len();
             Self::database(&self.directory)?.replace(provider.name(), &entries)?;
@@ -56,7 +68,7 @@ impl CatalogSource {
         if let Err(error) = Self::database(&self.directory).and_then(|db| db.log_sync(provider.name(), &message)) {
             log::warn!("{}: {error:#}", provider.name());
         }
-        result
+        result.map(Some)
     }
 
     pub fn import(&self, path: &Path, game: Option<&str>) -> Result<()> {
@@ -72,8 +84,21 @@ impl CatalogSource {
         fuce::export_table(&self.directory.join("files"), entry, destination)
     }
 
-    pub fn diagnostics(&self) -> PathBuf {
-        self.directory.join("catalog.sqlite")
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    pub fn write_diagnostics(&self, destination: &Path) -> Result<()> {
+        let sources = Self::database(&self.directory)?.diagnostics()?;
+        let sources: Vec<_> = sources.into_iter().map(|(provider, attempted_utc, result)| {
+            serde_json::json!({ "provider": provider, "attempted_utc": attempted_utc, "result": result })
+        }).collect();
+        let report = serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "sources": sources,
+            "wand": engine_inventory::scan_wand(),
+        });
+        disk::replace(destination, &serde_json::to_vec_pretty(&report)?)
     }
 }
 
@@ -89,37 +114,41 @@ impl Source for CatalogSource {
 impl Games for CatalogSource {
     fn games(&self) -> BoxStream<'static, Snapshot<Vec<Game>>> {
         let (directory, id, loaded) = (self.directory.clone(), self.id(), self.loaded.clone());
+        let revision = self.next.fetch_add(1, Ordering::Relaxed);
         stream::once(unblock(move || {
-            let result = Self::database(&directory).and_then(|mut db| {
-                let mut entries = db.entries()?;
-                if entries.is_empty() {
-                    let seed: Vec<Entry> = serde_json::from_str(include_str!("catalog_seed.json")).context("Embedded catalog metadata")?;
-                    let mut providers: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
-                    for entry in seed {
-                        providers.entry(entry.provider.clone()).or_default().push(entry);
-                    }
-                    for (name, entries) in providers {
-                        ensure!(Provider::by_name(&name).and_then(Provider::license).is_some(), "Unexpected seed source: {name}");
-                        db.replace(&name, &entries)?;
-                    }
-                    entries = db.entries()?;
+            Self::database(&directory).and_then(|mut db| {
+                let seed: Vec<Entry> = serde_json::from_str(include_str!("catalog_seed.json")).context("Embedded catalog metadata")?;
+                let mut providers: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
+                for entry in seed {
+                    ensure!(
+                        Provider::by_name(&entry.provider).and_then(Provider::license).is_some(),
+                        "Unexpected seed source: {}",
+                        entry.provider
+                    );
+                    providers.entry(entry.provider.clone()).or_default().push(entry);
                 }
+                db.seed_missing(providers.iter().map(|(name, rows)| (name.as_str(), rows.as_slice())))?;
                 let mut grouped = BTreeMap::<_, Vec<_>>::new();
-                for entry in entries {
+                for entry in db.entries()? {
                     let key = game_key(&entry.game);
                     if !key.is_empty() {
                         grouped.entry(key).or_default().push(entry);
                     }
                 }
                 let games = project(&id, &grouped, &fuce::scan_steam().games);
-                *loaded.write().unwrap_or_else(std::sync::PoisonError::into_inner) = grouped;
-                Ok(games)
-            });
-            match result {
-                Ok(games) => Snapshot::Cached(Some(games)),
-                Err(error) => Snapshot::Fresh(Err(error.into())),
-            }
+                Ok((games, grouped))
+            })
         }))
+        .map(move |result| match result {
+            Ok((games, grouped)) => {
+                let mut visible = loaded.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if revision > visible.0 {
+                    *visible = (revision, grouped);
+                }
+                Snapshot::Cached(Some(games))
+            }
+            Err(error) => Snapshot::Fresh(Err(error.into())),
+        })
         .boxed()
     }
 }
@@ -140,7 +169,7 @@ fn project(id: &SourceId, grouped: &BTreeMap<String, Vec<Entry>>, steam: &[Steam
                 id: Ref::new(id, key),
                 title_id: key.clone(),
                 name: rows[0].game.clone(),
-                terms: rows.iter().map(|row| row.game.clone()).collect(),
+                terms: rows.iter().map(|row| row.game.clone()).chain(std::iter::once(key.clone())).collect(),
                 store_ids,
                 purchase: Vec::new(),
                 exe: None,

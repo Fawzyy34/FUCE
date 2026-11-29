@@ -146,7 +146,7 @@ impl GamePicker {
         let owned = !owners.is_empty();
         let shown = match owned {
             true => owners,
-            false => (0..games.len()).filter(|&at| games[at].trainer.is_some()).collect(),
+            false => (0..games.len()).filter(|&at| client::catalog::browsable(&games[at])).collect(),
         };
         let mut choices: Vec<Choice> = shown.into_iter().map(|at| Choice::of(&games, at)).collect();
         choices.sort_by(|a, b| by_name(&a.search, &b.search));

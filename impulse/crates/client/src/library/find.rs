@@ -45,9 +45,7 @@ impl Library {
         for (at, record) in self.catalog.iter().enumerate() {
             if listed.contains(&record.id) {
                 rows.push((at, true));
-            } else if (record.trainer.is_some() || record.id.source().as_str() == crate::catalog::SOURCE)
-                && !listed_titles.contains(record.title_id.as_str())
-            {
+            } else if crate::catalog::browsable(record) && !listed_titles.contains(record.title_id.as_str()) {
                 let best = titles.entry(&record.title_id).or_insert(at);
                 if !steam(*best) && steam(at) {
                     *best = at;
@@ -87,6 +85,7 @@ pub fn rank(finds: &[Find], query: &str) -> Vec<usize> {
     if query.is_empty() {
         return Vec::new();
     }
+    let normalized = fuce::game_key(&query);
     let class = |find: &Find| {
         let (name, terms) = find.search.split_once('\n').unwrap_or((&find.search, ""));
         if name.starts_with(&query) {
@@ -95,8 +94,10 @@ pub fn rank(finds: &[Find], query: &str) -> Vec<usize> {
             Some(1)
         } else if name.contains(&query) {
             Some(2)
+        } else if terms.contains(&query) || (!normalized.is_empty() && terms.contains(&normalized)) {
+            Some(3)
         } else {
-            terms.contains(&query).then_some(3)
+            None
         }
     };
     let mut ranked: Vec<(u8, bool, usize)> =
@@ -131,6 +132,13 @@ mod tests {
     fn a_listed_game_comes_first_among_equals() {
         let finds = [find("doom", false), find("doom eternal", true)];
         assert_eq!(rank(&finds, "DOOM"), [1, 0]);
+    }
+
+    #[test]
+    fn fuce_title_keys_match_searches_without_store_punctuation() {
+        let finds = [find("sekiro: shadows die twice\nsekiro shadows die twice", false)];
+        assert_eq!(rank(&finds, "sekiro shadows"), [0]);
+        assert_eq!(rank(&finds, ":"), [0]);
     }
 
     #[test]

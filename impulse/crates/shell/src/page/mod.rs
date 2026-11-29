@@ -313,10 +313,15 @@ impl Page {
                 .child(self.catalog.clone())
                 .into_any_element();
         };
-        let cheats = self.cheat_list.clone().into_any_element();
+        let external = game.source.id.source().as_str() == client::catalog::SOURCE && game.stamp.trainer.is_none();
+        let cheats = if external {
+            div().flex_1().min_w_0().child(self.catalog.clone()).into_any_element()
+        } else {
+            self.cheat_list.clone().into_any_element()
+        };
         let mapped = paneled(&self.map, cx);
         // A game not installed has no session.
-        let installed = game.installed();
+        let installed = game.installed() && !external;
         let body = div().flex().gap(px(20.)).px(px(24.)).pt(px(20.)).pb(px(28.));
         let body = match self.settings.read(cx).prefs().panels {
             // Without a map the session takes the row alone, as a strip.
@@ -346,7 +351,7 @@ impl Page {
             .track_scroll(&self.scroll)
             .child(banner)
             .child(body.flex_none())
-            .child(div().px(px(24.)).pb(px(28.)).child(self.catalog.clone()));
+            .when(!external, |pane| pane.child(div().px(px(24.)).pb(px(28.)).child(self.catalog.clone())));
         div()
             .relative()
             .flex_1()

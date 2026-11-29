@@ -7,7 +7,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -58,31 +58,54 @@ impl Catalog {
     }
 
     pub fn replace(&mut self, provider: &str, entries: &[Entry]) -> Result<()> {
-        ensure!(!entries.is_empty(), "Empty source snapshot");
         let tx = self.0.transaction()?;
         tx.execute("DELETE FROM entries WHERE provider=?1", [provider])?;
-        {
-            let mut insert =
-                tx.prepare("INSERT INTO entries VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)")?;
-            for row in entries {
-                ensure!(
-                    row.provider == provider && !game_key(&row.game).is_empty(),
-                    "Invalid source entry"
-                );
-                insert.execute(params![
-                    row.provider,
-                    row.id,
-                    row.game,
-                    row.title,
-                    row.kind,
-                    row.page,
-                    row.revision,
-                    row.digest,
-                    row.path
-                ])?;
+        Self::insert_rows(&tx, provider, entries)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn seed_missing<'a>(
+        &mut self,
+        snapshots: impl IntoIterator<Item = (&'a str, &'a [Entry])>,
+    ) -> Result<()> {
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        for (provider, entries) in snapshots {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM entries WHERE provider=?1)",
+                [provider],
+                |row| row.get(0),
+            )?;
+            if !exists {
+                Self::insert_rows(&tx, provider, entries)?;
             }
         }
         tx.commit()?;
+        Ok(())
+    }
+
+    fn insert_rows(db: &Connection, provider: &str, entries: &[Entry]) -> Result<()> {
+        ensure!(!entries.is_empty(), "Empty source snapshot");
+        let mut insert = db.prepare("INSERT INTO entries VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)")?;
+        for row in entries {
+            ensure!(
+                row.provider == provider && !game_key(&row.game).is_empty(),
+                "Invalid source entry"
+            );
+            insert.execute(params![
+                row.provider,
+                row.id,
+                row.game,
+                row.title,
+                row.kind,
+                row.page,
+                row.revision,
+                row.digest,
+                row.path
+            ])?;
+        }
         Ok(())
     }
 
@@ -188,6 +211,14 @@ impl Catalog {
         Ok(())
     }
 
+    pub fn recently_attempted(&self, provider: &str) -> Result<bool> {
+        Ok(self.0.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_log WHERE provider=?1 AND attempted >= datetime('now','-1 hour'))",
+            [provider],
+            |row| row.get(0),
+        )?)
+    }
+
     pub fn diagnostics(&self) -> Result<Vec<(String, String, String)>> {
         let mut stmt = self
             .0
@@ -259,6 +290,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn retry_throttle_is_per_provider_even_on_failure() {
+        let store = Catalog::open(Path::new(":memory:")).unwrap();
+        assert!(!store.recently_attempted("A").unwrap());
+        store.log_sync("A", "temporary GitHub error").unwrap();
+        assert!(store.recently_attempted("A").unwrap());
+        assert!(!store.recently_attempted("B").unwrap());
+    }
+
+    #[test]
     fn invalid_snapshot_rolls_back_and_keeps_other_providers() {
         let mut store = Catalog::open(Path::new(":memory:")).unwrap();
         let entry = |provider: &str| Entry {
@@ -276,6 +316,19 @@ mod tests {
         store.replace("B", &[entry("B")]).unwrap();
         assert!(store.replace("A", &[entry("A"), entry("B")]).is_err());
         assert_eq!(store.entries().unwrap(), [entry("A"), entry("B")]);
+
+        let outdated = [Entry {
+            title: "old version".into(),
+            ..entry("A")
+        }];
+        let offline = [entry("C")];
+        store
+            .seed_missing([("A", outdated.as_slice()), ("C", offline.as_slice())])
+            .unwrap();
+        assert_eq!(
+            store.entries().unwrap(),
+            [entry("A"), entry("B"), entry("C")]
+        );
     }
 
     #[test]
