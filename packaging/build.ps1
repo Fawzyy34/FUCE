@@ -51,7 +51,7 @@ try {
     $installer = Join-Path $destination "FUCE-$version-Windows-x64.msi"
     "" | Set-Content -LiteralPath (Join-Path $stage 'portable.flag')
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $portable -Force
-    & $wixPath build -arch x64 -d "Version=$version" -d "Stage=$stage" -o $installer packaging/FUCE.wxs
+    & $wixPath build -arch x64 -pdbtype none -d "Version=$version" -d "Stage=$stage" -o $installer packaging/FUCE.wxs
     Copy-Item -LiteralPath (Join-Path $stage 'FUCE.exe'),$noticeFile -Destination $destination
 } finally {
     Pop-Location
