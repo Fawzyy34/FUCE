@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod bindings;
+pub mod catalog;
 pub mod library;
 pub mod map;
 pub mod media;

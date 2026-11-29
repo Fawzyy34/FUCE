@@ -1,0 +1,282 @@
+//! External offers use the existing page, typography, and buttons.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use blocking::unblock;
+use client::catalog::{CatalogSource, Entry, Provider, TABLE, engine_inventory, is_source_page};
+use futures::{StreamExt, stream};
+use gpui_kit::{
+    App, Context, Div, Entity, Global, IntoElement, PathPromptOptions, Render, Role, SharedString, Window,
+    component::{h_flex, v_flex},
+    div,
+    prelude::*,
+    px, rgb,
+};
+use i18n::{Arg, Key};
+
+use crate::{
+    library::Library,
+    ui::{
+        text::{t, tf},
+        theme::*,
+        widgets::{button, mono},
+    },
+};
+
+pub(crate) const SEARCH: Key = Key("fuce-search");
+const SOURCES: Key = Key("fuce-sources");
+const UPDATE: Key = Key("fuce-update");
+const SOURCE_PROGRESS: Key = Key("fuce-source-progress");
+const SOURCE_DONE: Key = Key("fuce-source-done");
+const SOURCE_FAILED: Key = Key("fuce-source-failed");
+const IMPORT: Key = Key("fuce-import");
+const IMPORTED: Key = Key("fuce-imported");
+const DESC: Key = Key("fuce-catalog-description");
+const UNKNOWN: Key = Key("fuce-compatibility-unknown");
+const OPEN: Key = Key("fuce-publisher");
+const DOWNLOAD: Key = Key("fuce-download-table");
+const EXPORT: Key = Key("fuce-export-table");
+const EXPORTED: Key = Key("fuce-exported");
+const BUSY: Key = Key("fuce-file-working");
+const TABLE_NOTE: Key = Key("fuce-table-note");
+const ENGINES: Key = Key("fuce-engines");
+const ENGINE_EMPTY: Key = Key("fuce-engines-empty");
+const ENGINE_FOUND: Key = Key("fuce-engine-found");
+
+struct CatalogGlobal(Arc<CatalogSource>);
+impl Global for CatalogGlobal {}
+
+pub(crate) fn register(catalog: Arc<CatalogSource>, cx: &mut App) {
+    cx.set_global(CatalogGlobal(catalog));
+}
+
+pub(super) struct CatalogPanel {
+    library: Entity<Library>,
+    source: Arc<CatalogSource>,
+    providers: BTreeMap<&'static str, Result<usize, String>>,
+    updating: bool,
+    working: bool,
+    message: Option<Result<Key, String>>,
+    engines: Option<engine_inventory::WandInventory>,
+}
+
+impl CatalogPanel {
+    pub fn new(library: Entity<Library>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&library, |_, _, cx| cx.notify()).detach();
+        let mut panel = Self {
+            library,
+            source: cx.global::<CatalogGlobal>().0.clone(),
+            providers: BTreeMap::new(),
+            updating: false,
+            working: false,
+            message: None,
+            engines: None,
+        };
+        panel.refresh(cx);
+        cx.spawn(async move |view, cx| {
+            let found = unblock(engine_inventory::scan_wand).await;
+            let _ = view.update(cx, |panel, cx| {
+                panel.engines = Some(found);
+                cx.notify();
+            });
+        })
+        .detach();
+        panel
+    }
+
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.updating {
+            return;
+        }
+        self.updating = true;
+        self.providers.clear();
+        let source = self.source.clone();
+        cx.spawn(async move |view, cx| {
+            let mut jobs = stream::iter(Provider::ALL.iter().copied().map(|provider| {
+                let source = source.clone();
+                async move {
+                    let result = unblock(move || source.synchronize(provider)).await;
+                    (provider.name(), result.map_err(|error| format!("{error:#}")))
+                }
+            }))
+            .buffer_unordered(5);
+            while let Some((provider, result)) = jobs.next().await {
+                if view
+                    .update(cx, |panel, cx| {
+                        panel.providers.insert(provider, result);
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+            }
+            let _ = view.update(cx, |panel, cx| {
+                panel.updating = false;
+                panel.library.update(cx, |library, cx| library.refresh_catalog(cx));
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn import(&mut self, cx: &mut Context<Self>) {
+        if self.working {
+            return;
+        }
+        let pick = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t(cx, IMPORT)) });
+        let source = self.source.clone();
+        let game = self.library.read(cx).opened().map(|game| game.source.name.clone());
+        self.job(IMPORTED, cx, async move {
+            let Some(path) = pick.await??.and_then(|paths| paths.into_iter().next()) else { return Ok(false) };
+            unblock(move || source.import(&path, game.as_deref())).await?;
+            Ok(true)
+        });
+    }
+
+    fn job(&mut self, success: Key, cx: &mut Context<Self>, task: impl Future<Output = anyhow::Result<bool>> + 'static) {
+        self.working = true;
+        self.message = None;
+        cx.notify();
+        cx.spawn(async move |view, cx| {
+            let result = task.await;
+            let _ = view.update(cx, |panel, cx| {
+                panel.working = false;
+                panel.message = match result {
+                    Ok(true) => {
+                        if success == IMPORTED {
+                            panel.library.update(cx, |library, cx| library.refresh_catalog(cx));
+                        }
+                        Some(Ok(success))
+                    }
+                    Ok(false) => None,
+                    Err(error) => Some(Err(format!("{error:#}"))),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn entry(&self, entry: Entry, index: usize, cx: &mut Context<Self>) -> Div {
+        let label = format!("{} / {}", entry.provider, entry.kind);
+        let title = entry.title.clone();
+        let mut actions = h_flex().gap(px(8.)).flex_wrap();
+        if let Some(page) = entry.page.clone().filter(|value| is_source_page(value)) {
+            actions = actions.child(control(t(cx, OPEN), ("source-page", index)).on_click(move |_, _, cx| cx.open_url(&page)));
+        }
+        if entry.kind == TABLE && !self.working {
+            if entry.provider == "Local" && entry.path.is_some() {
+                actions = actions.child(control(t(cx, EXPORT), ("export-table", index)).on_click(cx.listener(move |panel, _, _, cx| {
+                    if panel.working {
+                        return;
+                    }
+                    let source = panel.source.clone();
+                    let root = panel.source.diagnostics();
+                    let Some(directory) = root.parent() else { return };
+                    let pick = cx.prompt_for_new_path(directory, Some("table.CT"));
+                    let row = entry.clone();
+                    panel.job(EXPORTED, cx, async move {
+                        let Some(destination) = pick.await?? else { return Ok(false) };
+                        unblock(move || source.export(&row, &destination)).await?;
+                        Ok(true)
+                    });
+                })));
+            } else if Provider::by_name(&entry.provider).and_then(Provider::license).is_some() {
+                actions =
+                    actions.child(control(t(cx, DOWNLOAD), ("download-table", index)).on_click(cx.listener(move |panel, _, _, cx| {
+                        if panel.working {
+                            return;
+                        }
+                        let (source, row) = (panel.source.clone(), entry.clone());
+                        panel.job(IMPORTED, cx, async move {
+                            unblock(move || source.download(&row)).await?;
+                            Ok(true)
+                        });
+                    })));
+            }
+        }
+        v_flex()
+            .gap(px(6.))
+            .p(px(12.))
+            .border_1()
+            .border_color(line(0.09))
+            .bg(rgb(RAISED))
+            .child(mono(label, TYPE_CAPTION).text_color(rgb(DIM)))
+            .child(div().text_color(rgb(TEXT)).child(title))
+            .child(actions)
+    }
+}
+
+fn control(label: SharedString, id: impl Into<gpui_kit::ElementId>) -> gpui_kit::Stateful<Div> {
+    button(&label).id(id).role(Role::Button).aria_label(label).tab_index(0)
+}
+
+impl Render for CatalogPanel {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let variants = self.library.read(cx).opened().map(|game| self.source.entries(&game.source.id)).unwrap_or_default();
+        let message = self.message.as_ref().map(|result| match result {
+            Ok(key) => t(cx, *key),
+            Err(text) => text.clone().into(),
+        });
+        let mut body = v_flex()
+            .gap(px(8.))
+            .child(mono(t(cx, SOURCES), TYPE_LABEL).text_color(rgb(TEXT)))
+            .child(mono(t(cx, DESC), TYPE_CAPTION).text_color(rgb(DIM)))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .flex_wrap()
+                    .when(!self.updating, |buttons| {
+                        buttons.child(control(t(cx, UPDATE), "refresh-fuce").on_click(cx.listener(|panel, _, _, cx| panel.refresh(cx))))
+                    })
+                    .when(!self.working, |buttons| {
+                        buttons.child(control(t(cx, IMPORT), "import-fuce").on_click(cx.listener(|panel, _, _, cx| panel.import(cx))))
+                    }),
+            )
+            .children(message.map(|value| mono(value, TYPE_BODY).text_color(rgb(TEXT_2))))
+            .when(self.working, |body| body.child(mono(t(cx, BUSY), TYPE_CAPTION).text_color(rgb(DIM))));
+        if !variants.is_empty() {
+            body = body.child(mono(t(cx, UNKNOWN), TYPE_CAPTION).text_color(rgb(DIM)));
+            if variants.iter().any(|entry| entry.kind == TABLE) {
+                body = body.child(mono(t(cx, TABLE_NOTE), TYPE_CAPTION).text_color(rgb(DIM)));
+            }
+            for (index, entry) in variants.into_iter().enumerate() {
+                body = body.child(self.entry(entry, index, cx));
+            }
+        }
+        let mut progress = v_flex().gap(px(3.)).pt(px(6.));
+        if self.updating {
+            let done = self.providers.len().to_string();
+            let total = Provider::ALL.len().to_string();
+            progress = progress.child(
+                mono(tf(cx, SOURCE_PROGRESS, &[("done", Arg::Str(&done)), ("total", Arg::Str(&total))]), TYPE_CAPTION)
+                    .text_color(rgb(accent(cx))),
+            );
+        }
+        for (source, result) in &self.providers {
+            let message = match result {
+                Ok(count) => tf(cx, SOURCE_DONE, &[("name", Arg::Str(source)), ("count", Arg::Str(&count.to_string()))]),
+                Err(error) => tf(cx, SOURCE_FAILED, &[("name", Arg::Str(source)), ("error", Arg::Str(error))]),
+            };
+            progress = progress.child(mono(message, TYPE_CAPTION).text_color(rgb(DIM)));
+        }
+        if let Some(engines) = &self.engines {
+            progress = progress.child(mono(t(cx, ENGINES), TYPE_LABEL).pt(px(8.)).text_color(rgb(TEXT)));
+            if engines.versions.is_empty() {
+                progress = progress.child(mono(t(cx, ENGINE_EMPTY), TYPE_CAPTION).text_color(rgb(DIM)));
+            }
+            for engine in &engines.versions {
+                progress = progress.child(
+                    mono(
+                        tf(cx, ENGINE_FOUND, &[("name", Arg::Str(engine.product.label())), ("version", Arg::Str(&engine.version))]),
+                        TYPE_CAPTION,
+                    )
+                    .text_color(rgb(DIM)),
+                );
+            }
+        }
+        body.child(progress)
+    }
+}

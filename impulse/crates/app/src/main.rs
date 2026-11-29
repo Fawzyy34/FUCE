@@ -4,64 +4,48 @@ mod plugins;
 
 use std::{env, path::PathBuf, sync::Arc};
 
-use client::{
-    Capabilities, Registry,
-    storage::{self, Paths},
-};
+use client::{Capabilities, Registry, catalog::CatalogSource, storage::Paths};
 use gpui_kit::{AppContext as _, TitlebarOptions, WindowOptions, px, size};
-use model::SourceId;
 use shell::Root;
-use wand::Wand;
 
 use self::plugins::Host;
 
 fn main() {
-    // A copy started elevated for a game run as administrator: it loads the DLL and exits.
-    if let Some(code) = agent::serve_elevated(Wand::PUBLISHERS) {
-        std::process::exit(code);
-    }
-    // One Impulse at a time: a second start shows the first, which may sit in the tray. An update's restart
+    // One FUCE at a time: a second start shows the first, which may sit in the tray. An update's restart
     // waits for the one it replaces instead.
     if !tray::claim(updater::restarted()) {
         return;
     }
-    let data_dir = PathBuf::from(env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is set on Windows")).join("Impulse");
+    let portable = env::current_exe().ok().and_then(|exe| {
+        let directory = exe.parent()?;
+        directory.join("portable.flag").is_file().then(|| directory.join("data"))
+    });
+    let catalog_dir =
+        portable.unwrap_or_else(|| PathBuf::from(env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is set on Windows")).join("FUCE"));
+    let data_dir = catalog_dir.join("Impulse");
     journal::init(&data_dir);
     if let Ok(exe) = env::current_exe() {
         updater::cleanup(&exe);
     }
     let paths = Paths::new(data_dir.clone());
-    // The v1 files have unqualified ids from the original single source.
-    storage::migrate(&paths, &SourceId::new(Wand::SOURCE).expect("a valid source id"));
-    // Built before the window: its browser bridge takes a moment to come up.
-    let wand = Arc::new(Wand::new(data_dir.clone()));
     let registry = Arc::new(Registry::default());
     // The title bar marks it.
     let elevated = agent::elevated();
-    registry.add(Capabilities {
-        accounts: Some(wand.clone()),
-        games: Some(wand.clone()),
-        trainers: Some(wand.clone()),
-        maps: Some(wand.clone()),
-        folders: Some(wand.clone()),
-        overlays: Some(wand.clone()),
-        downloads: Some(wand.clone()),
-        caches: Some(wand),
-        ..Capabilities::default()
-    });
+    let catalog = Arc::new(CatalogSource::new(catalog_dir));
+    registry.add(Capabilities { games: Some(catalog.clone()), ..Capabilities::default() });
     // The crate, not this module of the same name.
     let store = ::plugins::Store::new(paths.plugins(), paths.plugin_lock(), paths.plugin_cache());
     let plugins = Arc::new(client::plugins::Plugins::new(Arc::new(Host(store)), registry.clone()));
     plugins.start();
     gpui_kit::application().with_assets(shell::Assets).run(move |cx| {
         gpui_kit::init(cx);
-        shell::init(&data_dir, registry.clone(), cx);
+        shell::init(&data_dir, registry.clone(), catalog, cx);
         // Where the window was last time, else centered.
         let (window_bounds, display_id) = shell::window_placement(&data_dir, size(px(1280.), px(800.)), cx);
         let options = WindowOptions {
             window_bounds: Some(window_bounds),
             display_id,
-            titlebar: Some(TitlebarOptions { title: Some("Impulse".into()), appears_transparent: true, ..Default::default() }),
+            titlebar: Some(TitlebarOptions { title: Some("FUCE".into()), appears_transparent: true, ..Default::default() }),
             window_min_size: Some(size(px(1024.), px(640.))),
             ..Default::default()
         };

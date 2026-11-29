@@ -45,7 +45,9 @@ impl Library {
         for (at, record) in self.catalog.iter().enumerate() {
             if listed.contains(&record.id) {
                 rows.push((at, true));
-            } else if record.trainer.is_some() && !listed_titles.contains(record.title_id.as_str()) {
+            } else if (record.trainer.is_some() || record.id.source().as_str() == crate::catalog::SOURCE)
+                && !listed_titles.contains(record.title_id.as_str())
+            {
                 let best = titles.entry(&record.title_id).or_insert(at);
                 if !steam(*best) && steam(at) {
                     *best = at;

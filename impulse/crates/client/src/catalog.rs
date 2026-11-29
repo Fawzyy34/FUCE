@@ -1,0 +1,185 @@
+//! Adapter from FUCE's offline database to the upstream game library.
+
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    sync::{Arc, RwLock},
+};
+
+use anyhow::{Context, Result, ensure};
+use blocking::unblock;
+use futures::{
+    StreamExt,
+    stream::{self, BoxStream},
+};
+use model::{Game, Games, Ref, Snapshot, Source, SourceId, StoreId, Text};
+
+use fuce::{Catalog, SteamGame, game_key};
+pub use fuce::{Entry, Provider, TABLE, TRAINER, engine_inventory, is_source_page, ranking};
+
+pub const SOURCE: &str = "fuce";
+
+pub struct CatalogSource {
+    directory: PathBuf,
+    id: SourceId,
+    loaded: Arc<RwLock<BTreeMap<String, Vec<Entry>>>>,
+}
+
+impl CatalogSource {
+    pub fn new(directory: PathBuf) -> Self {
+        Self { directory, id: SourceId::new(SOURCE).expect("static source ID"), loaded: Arc::default() }
+    }
+
+    fn database(directory: &Path) -> Result<Catalog> {
+        fs::create_dir_all(directory)?;
+        Catalog::open(&directory.join("catalog.sqlite"))
+    }
+
+    pub fn entries(&self, game: &Ref) -> Vec<Entry> {
+        if game.source() != &self.id {
+            return Vec::new();
+        }
+        self.loaded.read().unwrap_or_else(std::sync::PoisonError::into_inner).get(game.id()).cloned().unwrap_or_default()
+    }
+
+    pub fn synchronize(&self, provider: Provider) -> Result<usize> {
+        let result = provider.fetch().and_then(|entries| {
+            let count = entries.len();
+            Self::database(&self.directory)?.replace(provider.name(), &entries)?;
+            Ok(count)
+        });
+        let message = match &result {
+            Ok(count) => count.to_string(),
+            Err(error) => format!("{error:#}"),
+        };
+        if let Err(error) = Self::database(&self.directory).and_then(|db| db.log_sync(provider.name(), &message)) {
+            log::warn!("{}: {error:#}", provider.name());
+        }
+        result
+    }
+
+    pub fn import(&self, path: &Path, game: Option<&str>) -> Result<()> {
+        Self::database(&self.directory)?.import(path, &self.directory.join("files"), game)
+    }
+
+    pub fn download(&self, entry: &Entry) -> Result<()> {
+        let copy = fuce::download_table(entry, &self.directory.join("files"))?;
+        Self::database(&self.directory)?.record_file(&copy, &entry.game, &entry.title, TABLE, Some(entry))
+    }
+
+    pub fn export(&self, entry: &Entry, destination: &Path) -> Result<()> {
+        fuce::export_table(&self.directory.join("files"), entry, destination)
+    }
+
+    pub fn diagnostics(&self) -> PathBuf {
+        self.directory.join("catalog.sqlite")
+    }
+}
+
+impl Source for CatalogSource {
+    fn id(&self) -> SourceId {
+        self.id.clone()
+    }
+    fn name(&self) -> Text {
+        Text::Plain("FUCE".into())
+    }
+}
+
+impl Games for CatalogSource {
+    fn games(&self) -> BoxStream<'static, Snapshot<Vec<Game>>> {
+        let (directory, id, loaded) = (self.directory.clone(), self.id(), self.loaded.clone());
+        stream::once(unblock(move || {
+            let result = Self::database(&directory).and_then(|mut db| {
+                let mut entries = db.entries()?;
+                if entries.is_empty() {
+                    let seed: Vec<Entry> = serde_json::from_str(include_str!("catalog_seed.json")).context("Embedded catalog metadata")?;
+                    let mut providers: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
+                    for entry in seed {
+                        providers.entry(entry.provider.clone()).or_default().push(entry);
+                    }
+                    for (name, entries) in providers {
+                        ensure!(Provider::by_name(&name).and_then(Provider::license).is_some(), "Unexpected seed source: {name}");
+                        db.replace(&name, &entries)?;
+                    }
+                    entries = db.entries()?;
+                }
+                let mut grouped = BTreeMap::<_, Vec<_>>::new();
+                for entry in entries {
+                    let key = game_key(&entry.game);
+                    if !key.is_empty() {
+                        grouped.entry(key).or_default().push(entry);
+                    }
+                }
+                let games = project(&id, &grouped, &fuce::scan_steam().games);
+                *loaded.write().unwrap_or_else(std::sync::PoisonError::into_inner) = grouped;
+                Ok(games)
+            });
+            match result {
+                Ok(games) => Snapshot::Cached(Some(games)),
+                Err(error) => Snapshot::Fresh(Err(error.into())),
+            }
+        }))
+        .boxed()
+    }
+}
+
+fn project(id: &SourceId, grouped: &BTreeMap<String, Vec<Entry>>, steam: &[SteamGame]) -> Vec<Game> {
+    let mut by_name = BTreeMap::<String, Vec<&SteamGame>>::new();
+    for installed in steam {
+        by_name.entry(game_key(&installed.name)).or_default().push(installed);
+    }
+    grouped
+        .iter()
+        .map(|(key, rows)| {
+            let store_ids = match by_name.get(key).map(Vec::as_slice) {
+                Some([installed]) => StoreId::parse(&format!("steam:{}", installed.app_id)).into_iter().collect(),
+                _ => Vec::new(),
+            };
+            Game {
+                id: Ref::new(id, key),
+                title_id: key.clone(),
+                name: rows[0].game.clone(),
+                terms: rows.iter().map(|row| row.game.clone()).collect(),
+                store_ids,
+                purchase: Vec::new(),
+                exe: None,
+                standalone: Vec::new(),
+                package_apps: Vec::new(),
+                cover: None,
+                thumbnail: None,
+                maps: Vec::new(),
+                // External files and publisher links do not support Impulse's in-game controls.
+                trainer: None,
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserves_variants_without_advertising_an_in_process_trainer() {
+        let row = |provider: &str| Entry {
+            provider: provider.into(),
+            id: "1".into(),
+            game: "Nine Sols".into(),
+            title: "Nine Sols".into(),
+            kind: TABLE.into(),
+            page: None,
+            revision: None,
+            digest: None,
+            path: None,
+        };
+        let groups = BTreeMap::from([("nine sols".into(), vec![row("A"), row("B")])]);
+        let installed = |app_id| SteamGame { app_id, name: "Nine Sols".into(), build: None, directory: PathBuf::new() };
+        let id = SourceId::new("fuce").unwrap();
+        let games = project(&id, &groups, &[installed(1)]);
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].store_ids[0].steam_app(), Some(1));
+        assert!(games[0].trainer.is_none());
+        assert!(project(&id, &groups, &[installed(1), installed(2)])[0].store_ids.is_empty());
+    }
+}

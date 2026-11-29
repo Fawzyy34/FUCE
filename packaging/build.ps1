@@ -11,14 +11,14 @@ $wixPath = (Resolve-Path -LiteralPath $Wix).Path
 $destination = (New-Item -Path $Output -ItemType Directory -Force).FullName
 Push-Location $root
 try {
-    if (-not $SkipRust) { cargo build --locked --release }
-    $metadata = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
-    $project = $metadata.packages | Where-Object id -eq $metadata.resolve.root
+    if (-not $SkipRust) { cargo build --manifest-path impulse/Cargo.toml --locked --release -p impulse }
+    $metadata = cargo metadata --manifest-path impulse/Cargo.toml --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
+    $project = $metadata.packages | Where-Object { $_.name -eq 'impulse' -and $_.id -in $metadata.workspace_members }
     $stage = (New-Item -Path (Join-Path $metadata.target_directory 'package-stage') -ItemType Directory -Force).FullName
     Copy-Item -LiteralPath (Join-Path $metadata.target_directory 'release/FUCE.exe') -Destination $stage
     Copy-Item -LiteralPath 'LICENSE','README.md' -Destination $stage
 
-    $runtimePackages = cargo tree --locked --target x86_64-pc-windows-msvc --edges normal --prefix none --format '{p}' |
+    $runtimePackages = cargo tree --manifest-path impulse/Cargo.toml --locked -p impulse --target x86_64-pc-windows-msvc --edges normal --prefix none --format '{p}' |
         ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique
     $notices = [System.Collections.Generic.List[string]]::new()
     $notices.Add('FUCE software dependency notices (Windows x64 release)')
@@ -45,6 +45,11 @@ try {
         }
     }
     $noticeFile = Join-Path $stage 'THIRD-PARTY.txt'
+    $notices.Add("`nUpstream Impulse 0.7.0 · https://github.com/tweak-for-me/impulse/tree/v0.7.0")
+    foreach ($font in (Get-ChildItem -LiteralPath 'impulse/crates/shell/assets/fonts' -Filter 'OFL-*.txt' -File)) {
+        $notices.Add("-- $($font.Name) --")
+        $notices.Add((Get-Content -LiteralPath $font.FullName -Raw))
+    }
     $notices | Set-Content -LiteralPath $noticeFile -Encoding utf8
     $version = $project.version
     $portable = Join-Path $destination "FUCE-$version-Windows-x64-portable.zip"

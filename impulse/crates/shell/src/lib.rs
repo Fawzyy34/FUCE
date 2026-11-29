@@ -28,7 +28,7 @@ mod update;
 
 use std::{path::Path, sync::Arc};
 
-use client::{Load, Registry, media::Media, storage::Paths};
+use client::{Load, Registry, catalog::CatalogSource, media::Media, storage::Paths};
 use gpui_kit::{App, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -37,7 +37,8 @@ pub use remote::Serve;
 pub use root::Root;
 pub use ui::assets::Assets;
 
-pub fn init(data_dir: &Path, registry: Arc<Registry>, cx: &mut App) {
+pub fn init(data_dir: &Path, registry: Arc<Registry>, catalog: Arc<CatalogSource>, cx: &mut App) {
+    page::register_catalog(catalog, cx);
     crash::install();
     ui::theme::init(cx);
     let cache = Media::Pictures.dir(&Paths::new(data_dir.to_owned()));

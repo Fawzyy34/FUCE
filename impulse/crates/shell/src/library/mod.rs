@@ -96,6 +96,11 @@ impl Library {
         cx.notify();
     }
 
+    /// Refreshes catalog records while keeping the selected game and current pane.
+    pub fn refresh_catalog(&mut self, cx: &mut Context<Self>) {
+        self._listing = listen(&self.registry, cx);
+    }
+
     /// Drops the browsed game and the browse under way; `true` when one was shown.
     fn stop_browsing(&mut self) -> bool {
         (self.wanted, self._browsing) = (None, None);

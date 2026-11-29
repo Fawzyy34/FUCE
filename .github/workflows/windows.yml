@@ -19,4 +19,21 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - run: cargo build --locked --release
+      - run: cargo fmt --manifest-path impulse/Cargo.toml --all -- --check
+      - name: Locate Windows SDK
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin" -Directory |
+            Sort-Object Name -Descending | Where-Object { Test-Path "$($_.FullName)/x64/fxc.exe" } | Select-Object -First 1
+          if (-not $sdk) { throw "Windows SDK shader compiler is required" }
+          "$($sdk.FullName)/x64" >> $env:GITHUB_PATH
+      - name: Build upstream remote panel assets
+        working-directory: impulse/web/panel
+        shell: pwsh
+        run: |
+          npm exec --yes --package pnpm@10.17.0 -- pnpm install --frozen-lockfile
+          npm exec --yes --package pnpm@10.17.0 -- pnpm verify
+          npm exec --yes --package pnpm@10.17.0 -- pnpm build
+      - run: cargo clippy --manifest-path impulse/Cargo.toml --locked -p impulse -p shell -p client --all-targets --release -- -D warnings
+      - run: cargo test --manifest-path impulse/Cargo.toml --locked --release -p checks -p client -p shell
+      - run: cargo build --manifest-path impulse/Cargo.toml --locked --release -p impulse

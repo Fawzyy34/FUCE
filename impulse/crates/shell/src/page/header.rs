@@ -47,7 +47,7 @@ pub fn header(
         .border_color(line(0.09))
         .bg(alpha(BG, 0.94))
         .window_control_area(WindowControlArea::Drag)
-        .child(h_flex().gap(px(10.)).child(square(9., accent)).child(tracked("IMPULSE", TYPE_TITLE, 0.22).font_weight(FontWeight::BOLD)))
+        .child(h_flex().gap(px(10.)).child(square(9., accent)).child(tracked("FUCE", TYPE_TITLE, 0.22).font_weight(FontWeight::BOLD)))
         .child(search)
         .child(div().flex_1())
         .child(
@@ -77,10 +77,15 @@ pub fn header(
 /// `> SEARCH 3,654 TRAINERS  CTRL K`: opens the picker's search.
 pub fn search_box(library: &Library, picker: &Entity<GamePicker>, cx: &App) -> impl IntoElement {
     let search = match library.list() {
-        Load::Ready(library) => {
+        Load::Ready(library) if library.trainers > 0 => {
             let count = library.trainers;
-            let trainers = digits(cx, &format!("{},{:03}", count / 1000, count % 1000));
+            let trainers = digits(cx, &count.to_string());
             tf(cx, key::PAGE_SEARCH, &[("trainers", Arg::Str(&trainers)), ("count", Arg::Num(count as f64))])
+        }
+        Load::Ready(library) => {
+            let count = library.catalog.len();
+            let formatted = digits(cx, &count.to_string());
+            tf(cx, super::catalog::SEARCH, &[("games", Arg::Str(&formatted))])
         }
         _ => t(cx, key::PAGE_SEARCH_NONE),
     };

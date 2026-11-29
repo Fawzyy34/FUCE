@@ -62,6 +62,14 @@ impl Account {
 
     /// Asks for the session again; what shows stays until the answer.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
+        if self.registry.account_names().is_empty() {
+            self.user = None;
+            self.failure = None;
+            self.trying = false;
+            self._sign_in = Task::ready(());
+            cx.notify();
+            return;
+        }
         let mut sign_in = self.registry.sign_in();
         self.trying = true;
         cx.notify();

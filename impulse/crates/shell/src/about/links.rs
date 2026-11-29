@@ -6,7 +6,7 @@ pub const EMAIL: &str = "contact@kitbyte.dev";
 /// The project's repository, named once: the page and the release feed derive from it.
 macro_rules! slug {
     () => {
-        "tweak-for-me/impulse"
+        "Fawzyy34/FUCE"
     };
 }
 

@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use fuce::{Catalog, Provider, TABLE, TRAINER, download_table, game_key, scan_steam};
+use fuce::{Catalog, Entry, Provider, TABLE, TRAINER, download_table, game_key, scan_steam};
 
 #[test]
 #[ignore = "requires public provider access; run manually"]
@@ -44,6 +44,42 @@ fn live_sources_and_download() {
     println!(
         "{games} normalized game keys, {trainers} trainer listings, {tables} table files, 1 verified local copy"
     );
+}
+
+#[test]
+#[ignore = "requires the public FLiNG index and a pinned GitHub blob"]
+fn live_fling_listing_and_pinned_table_download() {
+    let links = Provider::Fling.fetch().unwrap();
+    let games = links
+        .iter()
+        .map(|entry| game_key(&entry.game))
+        .collect::<BTreeSet<_>>()
+        .len();
+    assert!(links.iter().all(|entry| entry.kind == TRAINER
+        && entry.page.is_some()
+        && entry.path.is_none()
+        && entry.digest.is_none()));
+    println!(
+        "FLiNG: {} public links, {games} normalized title keys",
+        links.len()
+    );
+
+    let entry = Entry {
+        provider: Provider::Jisopo.name().into(),
+        id: "IAmAlive/IAmAlive_game.CT".into(),
+        game: "I Am Alive".into(),
+        title: "IAmAlive_game.CT".into(),
+        kind: TABLE.into(),
+        page: None,
+        revision: Some("cf3777ed7489ee08ad7f9beed16bf5d1b1ff19c0".into()),
+        digest: Some("22723421f9fe1d553aab6425cefdd4e135382765".into()),
+        path: None,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let file = download_table(&entry, directory.path()).unwrap();
+    assert_eq!(file.path.metadata().unwrap().len(), 14_076);
+    assert_eq!(file.sha256.len(), 64);
+    println!("Jisopo: verified a 14,076-byte CT downloaded from the pinned Git revision");
 }
 
 #[test]

@@ -1,4 +1,7 @@
+pub mod engine_inventory;
+mod external_files;
 mod providers;
+pub mod ranking;
 mod steam;
 mod store;
 
@@ -6,13 +9,13 @@ pub use providers::{Provider, download_table, is_source_page, parse_fling};
 pub use steam::{SteamGame, SteamScan, scan_steam};
 pub use store::{Catalog, FileCopy, copy_file};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 pub const TABLE: &str = "CT";
 pub const TRAINER: &str = "EXE";
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Entry {
     pub provider: String,
     pub id: String,
@@ -42,3 +45,4 @@ pub fn game_key(name: &str) -> String {
     key.truncate(key.trim_end().len());
     key
 }
+pub use external_files::export_table;

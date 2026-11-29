@@ -63,7 +63,7 @@ impl TrayIcon {
         })
         .detach();
         let (events, mut received) = mpsc::unbounded();
-        icon.tray = Tray::new("Impulse", move |event| drop(events.unbounded_send(event))).inspect_err(|e| log::warn!("tray: {e}")).ok();
+        icon.tray = Tray::new("FUCE", move |event| drop(events.unbounded_send(event))).inspect_err(|e| log::warn!("tray: {e}")).ok();
         if icon.tray.is_none() {
             return icon;
         }

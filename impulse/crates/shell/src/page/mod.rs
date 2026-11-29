@@ -1,6 +1,7 @@
 //! The combined page: the title bar, the installed games, the open game's pane and the status
 //! bar. It makes the slices' entities and lays out their views; over a game the overlay's `Hud` takes its place.
 
+mod catalog;
 mod disclaimer;
 mod header;
 mod hero;
@@ -46,6 +47,7 @@ use crate::{
     ui::{theme::*, widgets::grid},
     update::{UpdatePanel, Updates},
 };
+pub(crate) use catalog::register as register_catalog;
 use disclaimer::Disclaimer;
 use header::{header, search_box};
 use hero::{Hero, banner, pinned};
@@ -87,6 +89,7 @@ pub struct Page {
     scroll: ScrollHandle,
     disclaimer: Entity<Disclaimer>,
     signed_out: Entity<SignedOut>,
+    catalog: Entity<catalog::CatalogPanel>,
     updates: Entity<Updates>,
     update_notice: Entity<UpdateNotice>,
     _cues: Entity<Cues>,
@@ -111,6 +114,7 @@ impl Page {
         let folders = cx.new(|cx| Folders::new(registry.clone(), cx));
         let library = cx.new(|cx| Library::new(registry.clone(), &paths, settings.clone(), cx));
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
+        let catalog = cx.new(|cx| catalog::CatalogPanel::new(library.clone(), cx));
         let account = cx.new(|cx| Account::new(registry.clone(), &library, cx));
         cx.observe(&account, |_, _, cx| cx.notify()).detach();
         let signed_out = cx.new(|cx| SignedOut::new(account.clone(), disclaimer.clone(), registry.clone(), window, cx));
@@ -262,6 +266,7 @@ impl Page {
             scroll: ScrollHandle::new(),
             disclaimer,
             signed_out,
+            catalog,
             updates,
             update_notice,
             _cues: cues,
@@ -297,7 +302,16 @@ impl Page {
 
     fn pane(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(game) = self.game(cx) else {
-            return div().flex_1().p(px(24.)).child(vacant(self.library.read(cx), cx)).into_any_element();
+            return v_flex()
+                .id("catalog-home")
+                .flex_1()
+                .h_full()
+                .overflow_y_scroll()
+                .p(px(24.))
+                .gap(px(16.))
+                .child(vacant(self.library.read(cx), cx))
+                .child(self.catalog.clone())
+                .into_any_element();
         };
         let cheats = self.cheat_list.clone().into_any_element();
         let mapped = paneled(&self.map, cx);
@@ -325,7 +339,14 @@ impl Page {
             }
         };
         let banner = banner(&game, self.trainers.read(cx), cx);
-        let pane = v_flex().id("pane").size_full().overflow_y_scroll().track_scroll(&self.scroll).child(banner).child(body.flex_none());
+        let pane = v_flex()
+            .id("pane")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .child(banner)
+            .child(body.flex_none())
+            .child(div().px(px(24.)).pb(px(28.)).child(self.catalog.clone()));
         div()
             .relative()
             .flex_1()

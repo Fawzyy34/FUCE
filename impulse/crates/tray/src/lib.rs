@@ -23,7 +23,7 @@ use windows_sys::Win32::{
 };
 
 /// The hidden window's class: a second Impulse finds the first by it.
-const CLASS: &str = "ImpulseTray";
+const CLASS: &str = "FUCETray";
 const CALLBACK: u32 = WM_APP + 1;
 const WAKE: u32 = WM_APP + 2;
 // An Impulse started by an update waits this long at most for the one it replaces to end.
@@ -138,7 +138,7 @@ pub fn claim(after: Option<u32>) -> bool {
     }
     // SAFETY: a plain call with a NUL-terminated name. The handle stays open for the process's life.
     let other = unsafe {
-        let mutex = CreateMutexW(ptr::null(), 0, wide(r"Local\Impulse").as_ptr());
+        let mutex = CreateMutexW(ptr::null(), 0, wide(r"Local\FUCE").as_ptr());
         // An elevated Impulse's mutex is there but closed to a plain one.
         let error = GetLastError();
         error == ERROR_ALREADY_EXISTS || mutex.is_null() && error == ERROR_ACCESS_DENIED
