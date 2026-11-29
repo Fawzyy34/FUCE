@@ -8,6 +8,7 @@ use url::Url;
 
 use crate::{Entry, FileCopy, TABLE, TRAINER, copy_file, game_key};
 
+pub mod discovery;
 mod save_editor;
 
 const FLING: &str = "https://flingtrainer.com/all-trainers/";
@@ -308,7 +309,19 @@ fn get(client: &Client, url: &str) -> Result<Vec<u8>> {
 }
 
 fn get_bounded(client: &Client, url: &str, limit: u64) -> Result<Vec<u8>> {
-    let response = client.get(url).send()?.error_for_status()?;
+    let response = if url.starts_with("https://api.github.com/") {
+        discovery::github_get(client, url).send()?
+    } else {
+        client.get(url).send()?
+    };
+    read_response(response, limit)
+}
+
+fn read_response(response: reqwest::blocking::Response, limit: u64) -> Result<Vec<u8>> {
+    if let Some(limit) = discovery::github_limit(&response) {
+        return Err(limit.into());
+    }
+    let response = response.error_for_status()?;
     ensure!(response.status().is_success(), "HTTP {}", response.status());
     let mut data = Vec::new();
     response.take(limit + 1).read_to_end(&mut data)?;
@@ -389,6 +402,7 @@ struct Blob {
     path: String,
     sha: String,
     size: Option<u64>,
+    mode: Option<String>,
     #[serde(rename = "type")]
     kind: String,
 }
@@ -413,19 +427,7 @@ fn fetch_repo(client: &Client, provider: Provider, repo: &Repo) -> Result<Vec<En
             .is_some_and(|value| value.spdx_id == repo.license),
         "Source license changed or is unconfirmed"
     );
-    let mut branch_url = Url::parse(&format!("{api}/commits/"))?;
-    branch_url
-        .path_segments_mut()
-        .expect("HTTPS base")
-        .pop_if_empty()
-        .push(&current.default_branch);
-    let commit: Commit = serde_json::from_slice(&get(client, branch_url.as_str())?)?;
-    ensure!(is_sha(&commit.sha), "Invalid Git revision");
-    let tree: Tree = serde_json::from_slice(&get(
-        client,
-        &format!("{api}/git/trees/{}?recursive=1", commit.sha),
-    )?)?;
-    ensure!(!tree.truncated, "GitHub returned an incomplete tree");
+    let (revision, tree) = load_tree(client, &api, &current.default_branch)?;
     let mut entries = Vec::new();
     for blob in tree.tree {
         if blob.kind != "blob"
@@ -447,14 +449,41 @@ fn fetch_repo(client: &Client, provider: Provider, repo: &Repo) -> Result<Vec<En
             game: game.to_owned(),
             title: title.to_owned(),
             kind: TABLE.into(),
-            page: Some(git_url(repo.slug, &commit.sha, &blob.path, false)?.into()),
-            revision: Some(commit.sha.clone()),
+            page: Some(git_url(repo.slug, &revision, &blob.path, false)?.into()),
+            revision: Some(revision.clone()),
             digest: Some(blob.sha),
             path: None,
         });
     }
     ensure!(!entries.is_empty(), "No supported tables found");
     Ok(entries)
+}
+
+fn load_tree(client: &Client, api: &str, branch: &str) -> Result<(String, Tree)> {
+    let revision = load_revision(client, api, branch)?;
+    let tree = load_tree_at(client, api, &revision)?;
+    Ok((revision, tree))
+}
+
+fn load_revision(client: &Client, api: &str, branch: &str) -> Result<String> {
+    let mut branch_url = Url::parse(&format!("{api}/commits/"))?;
+    branch_url
+        .path_segments_mut()
+        .expect("HTTPS base")
+        .pop_if_empty()
+        .push(branch);
+    let commit: Commit = serde_json::from_slice(&get(client, branch_url.as_str())?)?;
+    ensure!(is_sha(&commit.sha), "Invalid Git revision");
+    Ok(commit.sha)
+}
+
+fn load_tree_at(client: &Client, api: &str, revision: &str) -> Result<Tree> {
+    let tree: Tree = serde_json::from_slice(&get(
+        client,
+        &format!("{api}/git/trees/{revision}?recursive=1"),
+    )?)?;
+    ensure!(!tree.truncated, "GitHub returned an incomplete tree");
+    Ok(tree)
 }
 
 fn is_sha(sha: &str) -> bool {
@@ -497,9 +526,23 @@ pub fn download_table(entry: &Entry, directory: &Path) -> Result<FileCopy> {
         provider.game_for_path(&entry.id).is_some(),
         "Table is outside the source scope"
     );
+    download_git_table(entry, directory, repo.slug, false)
+}
+
+fn download_git_table(
+    entry: &Entry,
+    directory: &Path,
+    slug: &str,
+    verify_xml: bool,
+) -> Result<FileCopy> {
     let sha = entry.revision.as_deref().context("Missing Git revision")?;
-    let raw = git_url(repo.slug, sha, &entry.id, true)?;
-    let data = get_bounded(&client()?, raw.as_str(), TABLE_LIMIT)?;
+    let raw = git_url(slug, sha, &entry.id, true)?;
+    let limit = if verify_xml {
+        crate::external_files::INSPECT_LIMIT
+    } else {
+        TABLE_LIMIT
+    };
+    let data = get_bounded(&client()?, raw.as_str(), limit)?;
     let mut git = sha1_smol::Sha1::new();
     git.update(format!("blob {}\0", data.len()).as_bytes());
     git.update(&data);
@@ -507,6 +550,9 @@ pub fn download_table(entry: &Entry, directory: &Path) -> Result<FileCopy> {
         entry.digest.as_deref() == Some(git.digest().to_string().as_str()),
         "Git blob integrity check failed"
     );
+    if verify_xml {
+        crate::external_files::summarize_table(&data)?;
+    }
     copy_file(data.as_slice(), directory, TABLE)
 }
 

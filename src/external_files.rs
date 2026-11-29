@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::{Entry, TABLE};
 
 const TABLE_LIMIT: u64 = 128 * 1024 * 1024;
-const INSPECT_LIMIT: u64 = 16 * 1024 * 1024;
+pub(crate) const INSPECT_LIMIT: u64 = 16 * 1024 * 1024;
 
 fn managed_table<'a>(files_dir: &Path, entry: &'a Entry) -> Result<(PathBuf, &'a str)> {
     ensure!(
@@ -68,9 +68,14 @@ pub fn inspect_table(files_dir: &Path, entry: &Entry) -> Result<TableSummary> {
         format!("{:x}", Sha256::digest(&bytes)) == digest,
         "Saved table failed SHA-256 verification"
     );
-    let xml = std::str::from_utf8(&bytes).context("Table inspection requires UTF-8 XML")?;
+    summarize_table(&bytes)
+}
+
+pub(crate) fn summarize_table(bytes: &[u8]) -> Result<TableSummary> {
+    let xml = std::str::from_utf8(bytes).context("Table inspection requires UTF-8 XML")?;
     let options = roxmltree::ParsingOptions {
-        nodes_limit: 200_000,
+        // Large generated tables can exceed 200,000 XML nodes within the 16 MiB file limit.
+        nodes_limit: 500_000,
         ..Default::default()
     };
     let document =

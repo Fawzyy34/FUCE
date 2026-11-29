@@ -11,8 +11,8 @@ Les exigences du [cahier des charges V2](FUCE_prompt_V2_universel.md) complèten
 | 2.2 | Fusion du cache et des fournisseurs FUCE 0.1.0 | Validé | SQLite, registre et fiche testés sur le portable Windows 11 |
 | 2.3 | Fusion d’autres projets selon licences et recherche sur forks et composants | En cours | `docs/sources.md`, dépendances upstream GPUI, sources CT sous licences vérifiées |
 | 3.1 | Vérification des licences, périmètres et provenance des sources | En cours | Inventaire et exclusions dans `docs/sources.md` |
-| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Validé | Démarrage propre et résultats de synchronisation. 18 sources actives au [dernier relevé](docs/sources.md) |
-| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Validé | 227 tables et 44 guides embarqués, transactions SQLite testées et catalogue conservé lors de réponses HTTP 403 |
+| 3.2 | Catalogue unifié, progression et synchronisation automatique initiale | Validé | Démarrage propre et résultats de synchronisation. 20 sources actives au [dernier relevé](docs/sources.md) |
+| 3.3 | Synchronisation indépendante, cache hors ligne, cache initial distribuable | Validé | 406 références CT et 44 guides dans l’index de départ, transactions SQLite testées et catalogue conservé lors de réponses HTTP 403 |
 | 3.4 | Recherche, filtres, découverte et jaquettes | En cours | Recherche et filtres natifs d’Impulse. Jaquettes tierces et découverte restent à couvrir |
 | 3.5 | Téléchargement, mises à jour et provenance | Validé | Commit et SHA objet Git, export de Fate vérifié au SHA-256 depuis la fiche native. Liens FLiNG séparés |
 | 3.6 | Fusion par identifiant, alias, édition et plateforme en conservant les variantes | En cours | Titres normalisés, AppID Steam sur correspondance de nom non ambiguë. Identifiants multi-boutiques et alias complexes manquants |
@@ -50,8 +50,8 @@ Les exigences du [cahier des charges V2](FUCE_prompt_V2_universel.md) complèten
 | ID V2 | Exigence | État | Mise en œuvre ou preuve attendue |
 | --- | --- | --- | --- |
 | 3.1 | Catalogue typé des mods, scripts et éditeurs de sauvegardes | En cours | 44 liens de guides, distincts des tables et trainers. Entrées de mods et scripts à faire |
-| 3.2 | Découverte autorisée, suggestions, dédoublonnage des miroirs et quarantaine | À faire | Rechercher sans téléchargement automatique, contrôler licence et provenance avant publication |
-| 3.3 | SDK de fournisseur, recherche périodique, ETag, quotas, reprise, exclusions et interface de gestion | En cours | Synchronisation et backoff existants. Reste à rendre la découverte et la gestion accessibles |
+| 3.2 | Découverte autorisée, suggestions, dédoublonnage des miroirs et quarantaine | Validé | Recherche GitHub, estimation par arbre Git, revue et sélection, vérification de licence, exclusion persistante et téléchargement de la table approuvée. Voir `tests/discovery.rs` |
+| 3.3 | SDK de fournisseur, recherche périodique, ETag, quotas, reprise, exclusions et interface de gestion | En cours | Découverte horaire, actualisation manuelle, pagination, ETag, backoff GitHub, liste de dépôts et approbation. Intervalles configurables et SDK externe à faire |
 | 4.1 | Éditeur de sauvegardes, scanner mémoire, mods, atelier de tables et IA intégrés aux composants Impulse FR/EN | En cours | Éditeur MZ relié au panneau natif. Autres interfaces à faire |
 | 6.1 | Fiches de jeux hors catalogue, installation manuelle, glisser-déposer, version, build, architecture, moteur et confiance | À faire | Ajouter la détection locale et l’édition de l’identification |
 | 6.2 | Adaptateurs indépendants et réversibles pour toutes les familles du §6, profils et diagnostics | En cours | src/mz_save.rs couvre l’argent d’une sauvegarde de bureau standard MZ. Aucun support en jeu confirmé pour un adaptateur |

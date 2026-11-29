@@ -6,7 +6,7 @@ pub mod ranking;
 mod steam;
 mod store;
 
-pub use providers::{Provider, download_table, is_source_page, parse_fling};
+pub use providers::{Provider, discovery, download_table, is_source_page, parse_fling};
 pub use steam::{SteamGame, SteamScan, scan_steam};
 pub use store::{Catalog, FileCopy, copy_file};
 

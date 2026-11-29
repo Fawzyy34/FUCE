@@ -19,6 +19,7 @@ use futures::{
 use model::{Game, Games, Ref, Snapshot, Source, SourceId, StoreId, Text};
 
 pub use fuce::TableSummary;
+pub use fuce::discovery;
 use fuce::{Catalog, SteamGame, game_key};
 pub use fuce::{Entry, Provider, SAVE_EDITOR, TABLE, TRAINER, engine_inventory, is_source_page, mz_save, ranking};
 
@@ -76,9 +77,40 @@ impl CatalogSource {
         Self::database(&self.directory)?.import(path, &self.directory.join("files"), game)
     }
 
+    pub fn discover(&self, manual: bool) -> Result<discovery::Discovery> {
+        discovery::discover(&Self::database(&self.directory)?, manual)
+    }
+
+    pub fn review_discovered(&self, slug: &str) -> Result<discovery::Review> {
+        discovery::review_cached(&Self::database(&self.directory)?, slug)
+    }
+
+    pub fn approved_sources(&self) -> Result<Vec<discovery::ApprovedRepo>> {
+        let mut db = Self::database(&self.directory)?;
+        discovery::seed(&mut db)?;
+        db.approved_repos()
+    }
+
+    pub fn sync_discovered(&self, manual: bool) -> Result<Vec<discovery::SyncOutcome>> {
+        let mut db = Self::database(&self.directory)?;
+        discovery::seed(&mut db)?;
+        discovery::synchronize(&mut db, manual)
+    }
+
+    pub fn approve(&self, review: &discovery::Review, files: &[discovery::ReviewedFile]) -> Result<usize> {
+        review.activate(files, &mut Self::database(&self.directory)?)
+    }
+
+    pub fn exclude(&self, slug: &str) -> Result<()> {
+        Self::database(&self.directory)?.remove_discovered(slug)
+    }
+
     pub fn download(&self, entry: &Entry) -> Result<()> {
-        let copy = fuce::download_table(entry, &self.directory.join("files"))?;
-        Self::database(&self.directory)?.record_file(&copy, &entry.game, &entry.title, TABLE, Some(entry))
+        let db = Self::database(&self.directory)?;
+        let files = self.directory.join("files");
+        let copy =
+            if discovery::page(entry).is_some() { discovery::download(&db, entry, &files)? } else { fuce::download_table(entry, &files)? };
+        db.record_file(&copy, &entry.game, &entry.title, TABLE, Some(entry))
     }
 
     pub fn export(&self, entry: &Entry, destination: &Path) -> Result<()> {
@@ -122,6 +154,7 @@ impl Games for CatalogSource {
         let revision = self.next.fetch_add(1, Ordering::Relaxed);
         stream::once(unblock(move || {
             Self::database(&directory).and_then(|mut db| {
+                discovery::seed(&mut db)?;
                 let seed: Vec<Entry> = serde_json::from_str(include_str!("catalog_seed.json")).context("Embedded catalog metadata")?;
                 let mut providers: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
                 for entry in seed {
@@ -139,6 +172,9 @@ impl Games for CatalogSource {
                     if !key.is_empty() {
                         grouped.entry(key).or_default().push(entry);
                     }
+                }
+                for rows in grouped.values_mut() {
+                    discovery::hide_mirrors(rows);
                 }
                 let games = project(&id, &grouped, &fuce::scan_steam().games);
                 Ok((games, grouped))

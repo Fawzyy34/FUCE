@@ -24,8 +24,10 @@ Relevé du 29 novembre 2026. Les bases des concurrents évoluent et leurs catég
 | [xv](https://github.com/xv/my-cheat-engine-tables) | Unlicense. Tables de l’auteur pour Aegis Defenders, Escape From Tethys et Retrowave | 3 CT |
 | [pedroVril](https://github.com/pedroVril/Cheat-Engine-tables-and-scripts) | MIT. Seule la table pour la campagne solo de Star Wars Jedi Knight: Jedi Academy est retenue | 1 CT |
 | [Universal Save Editor](https://universalsaveeditor.com/#games) | Éditeur libre sous GPL-3.0-or-later. Fiches officielles de 44 jeux Windows utilisables en solo hors ligne | 44 guides |
+| [ragnaroks](https://github.com/ragnaroks/CheatTables/tree/9c130572102a60fc29713bb342750dc4619287ea) | AGPL-3.0. Politique solo hors ligne de l’auteur. 148 fichiers retenus sur 189 après déduplication et examen du périmètre | 148 CT |
+| [Sora3100](https://github.com/Sora3100/Tales_of_Cheat_Tables/tree/1310397d87375cc944981362cd9356b8a793a45b) | GPL-3.0. Tables originales de la série Tales, avec plateformes et builds documentés par l’auteur | 31 CT |
 
-Les 16 dépôts de tables sont publics et gratuits à consulter. Le relevé a vérifié les fichiers de licence des dépôts et la présence des tables dans les arbres Git. FUCE vérifie l’identifiant de licence au rafraîchissement et associe chaque table à son dépôt, à un commit et à l’empreinte de son objet Git. Les téléchargements passent directement par GitHub et sont vérifiés avant mise en cache. Le catalogue initial contient les références et leurs attributions. Les fichiers CT restent hébergés chez leurs auteurs.
+Les 18 dépôts de tables sont publics et gratuits à consulter. Le relevé a vérifié les fichiers de licence et la présence des tables dans les arbres Git. FUCE associe chaque table à son dépôt, à son commit et à son empreinte Git. Les téléchargements directs sont vérifiés avant mise en cache. L’index initial ne contient que les références et leurs attributions.
 
 Pour Universal Save Editor, le catalogue source est [épinglé dans GitHub](https://github.com/Lucasifium/universal-save-editor/blob/e02ce7e27ea137d41f10276028259aac3574a46b/docs/index.html). Les 44 chemins correspondent à des pages du site éditeur et à des fichiers HTML de cette révision. Le rafraîchissement vérifie le lot entier avant de remplacer les données locales. L’admission de nouveaux jeux passe par une revue du périmètre solo et Windows. Sur une demande explicite, FUCE ouvre la fiche de l’éditeur, comme celle de [Darkwood](https://universalsaveeditor.com/darkwood-save-editor/) ou de [FTL](https://universalsaveeditor.com/ftl-faster-than-light-save-editor/). Les tests de compatibilité en jeu de chaque éditeur restent à effectuer.
 
@@ -39,31 +41,39 @@ L’import local de `.CT` et `.EXE` est disponible sans fournisseur distant. Il 
 
 | Mesure | Relevé |
 | --- | ---: |
-| Fournisseurs distants intégrés | 18 |
-| Entrées distantes | 1 038 |
-| Tables CT référencées et adressables au téléchargement | 227 |
-| Empreintes d’objets Git distinctes pour les CT référencées | 227 |
-| Clés de titre normalisées avec table CT | 211 |
+| Fournisseurs distants intégrés | 20 |
+| Entrées distantes | 1 217 |
+| Tables CT référencées et adressables au téléchargement | 406 |
+| Empreintes d’objets Git distinctes pour les CT référencées | 406 |
+| Clés de titre normalisées avec table CT | 377 |
 | Pages FLiNG distinctes et clés de titre normalisées FLiNG | 767 |
-| Clés de titre présentes dans les deux ensembles | 53 |
-| Clés de titre normalisées avec table CT ou lien de trainer | 925 |
+| Clés de titre présentes dans les deux ensembles | 56 |
+| Clés de titre normalisées avec table CT ou lien de trainer | 1 088 |
 | Guides externes d’édition de sauvegardes | 44 |
-| Clés de titre normalisées couvertes seulement par un guide de sauvegarde | 22 |
-| Clés de titre normalisées de l’ensemble | 947 |
+| Clés de titre normalisées couvertes seulement par un guide de sauvegarde | 20 |
+| Clés de titre normalisées de l’ensemble | 1 108 |
 | Exécutables de trainers livrés ou téléchargés depuis un fournisseur FUCE | 0 |
 | Compatibilités en jeu confirmées par ce relevé | 0 |
 
-Le passage de 15 à 18 sources ajoute quatre tables, 44 guides et 26 clés de titre. Le nombre de clés mesure les titres regroupés après normalisation de la casse, des accents et de la ponctuation et application d’alias par source. Une édition, un titre localisé ou un homonyme peut encore demander une correspondance manuelle. Chaque version d’une table conserve son propre chemin et sa révision.
+Par rapport à 22a06f4, ce lot ajoute 179 empreintes CT et 161 clés de titre. La couverture par un fichier CT passe de 211 à 377 clés. Une édition, un titre localisé ou un homonyme peut encore demander une correspondance manuelle. Chaque variante conserve son chemin et sa révision.
 
 Le relevé combine le catalogue initial embarqué et le résultat de la synchronisation FLiNG avec FUCE. Le [générateur](../examples/catalog_seed.rs) a produit les quatre nouvelles références avec `cargo run --locked --no-default-features --example catalog_seed -- xv pedroVril`, et les guides avec le même outil suivi de `-- "Universal Save Editor"`. FUCE a téléchargé les quatre nouveaux fichiers depuis les commits épinglés et a vérifié leurs empreintes Git. Un essai séparé a vérifié la table de Jisopo pour I Am Alive, de 14 076 octets. Le lot de guides a été vérifié à la synchronisation puis à la réouverture du cache SQLite. [Tests reproductibles](../tests/live.rs)
 
-Le rafraîchissement complet des dépôts peut utiliser 48 appels à l’API GitHub. Le débit anonyme dépend de la limite par IP et peut être partagé avec d’autres clients. Les erreurs d’accès, de licence et les retours incomplets détectés conservent le dernier instantané valide du fournisseur. [Limites GitHub](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+Les 179 nouvelles tables ont toutes été téléchargées et ont passé les contrôles d’empreinte Git et de structure XML, y compris une table Tales of Xillia 2 de 7,4 Mo. Ce contrôle ne mesure pas la compatibilité en jeu. [Tests du lot](../tests/discovery.rs)
+
+## Découverte automatique
+
+Le panneau de sources d’Impulse cherche les dépôts publics GitHub au lancement, puis au plus une fois par heure en arrière-plan. Il utilise quatre requêtes paginées avec cache ETag et examine jusqu’à six arbres de dépôts licenciés par cycle. Les fichiers repérés restent dans la liste de candidats. Après revue des droits et de l’usage solo, l’utilisateur choisit les chemins à publier. FUCE vérifie la licence au commit épinglé, ignore les liens symboliques, déduplique les objets Git et conserve les sources en SQLite. Les dépôts approuvés inchangés coûtent une seule requête de révision. La synchronisation d’une nouvelle révision conserve le dernier lot valide en cas de quota, de changement de licence ou de chemin manquant. [Limites GitHub](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+
+- **SoloForge** fournit trois entrées originales de son registre CC BY 4.0, reprises comme pistes de découverte avec leurs attributions. Ses règles distinguent explicitement les métadonnées et les fichiers autorisés. Son paquet d’import étudié contient une déclaration de version. [Registre épinglé](https://github.com/Penzko07/SoloForge/tree/338dd021a1af8448ac4a67ff01b61e957d63eda6/registry/sources) · [Licence](https://github.com/Penzko07/SoloForge/blob/338dd021a1af8448ac4a67ff01b61e957d63eda6/LICENSE)
+- **Game Cheats Manager** combine index locaux, variantes FLiNG et déduplication par nom. Son arbre actuel contient 25 projets de trainers CMake. Les releases examinées fournissent le client portable et son installateur. Les forks examinés n’ajoutent aucun projet de trainer au dossier amont. FUCE conserve sa propre voie FLiNG et n’utilise que les interfaces GitHub publiques. [Code des index](https://github.com/dyang886/Game-Cheats-Manager/tree/da6b745adba36336e68a9fcfe8d4613746f4b52c/src/scripts/threads) · [Trainers sources](https://github.com/dyang886/Game-Cheats-Manager/tree/da6b745adba36336e68a9fcfe8d4613746f4b52c/Game%20Trainers/trainers) · [Releases](https://github.com/dyang886/Game-Cheats-Manager/releases)
+- **wemod-linux** indexe des dépôts de départ, puis effectue une recherche GitHub de code en secours. Les principaux agrégats de sa liste posent les questions de provenance ci-dessous. Aucune licence de réutilisation de son code n’a été trouvée dans l’arbre étudié. FUCE utilise des arbres publics GitHub et son propre cache Rust. [Indexeur](https://github.com/Klannato/wemod-linux/blob/f13f3721795d10e200dd61c03b567f78217051f2/ctfetch.py) · [Recherche](https://github.com/Klannato/wemod-linux/blob/f13f3721795d10e200dd61c03b567f78217051f2/github_fallback.py)
 
 ## Comparaison
 
 | Catalogue | Jeux déclarés ou mesurés | Autres unités publiées | Source du relevé |
 | --- | ---: | --- | --- |
-| FUCE | 925 clés de titre avec CT ou lien de trainer, 947 en incluant les guides | 227 CT adressables, 767 liens de trainers, 44 guides de sauvegarde | Mesures ci-dessus |
+| FUCE | 1 088 clés de titre avec CT ou lien de trainer, 1 108 en incluant les guides | 406 CT adressables, 767 liens de trainers, 44 guides de sauvegarde | Mesures ci-dessus |
 | Wand / WeMod | Plus de 4 000 jeux pris en charge | Près de 9 000 mods ajoutés à des jeux existants en 2025, aucun total de fichiers dans cette annonce | [Annonce Wand de février 2026](https://wand.com/de/news/changes-to-wands-free-plan) |
 | PLITCH | Plus de 5 800 jeux | Plus de 80 000 options Premium, plus de 28 000 options Basic | [Comparatif de PLITCH](https://blogs.plitch.com/en/blog/plitch-vs-wemod-pc-cheat-tool-comparison), consulté le 29 novembre 2026 |
 | Cheat Happens / Aurora | 10 351 jeux | 47 813 trainers, catalogue complet Premium | [Index Cheat Happens](https://www.cheathappens.com/trainers.asp), consulté le 29 novembre 2026 |
@@ -71,7 +81,7 @@ Le rafraîchissement complet des dépôts peut utiliser 48 appels à l’API Git
 | Game Cheats Manager | Total de jeux uniques indisponible | 20+ GCM, 500+ communauté, 1 100+ FLiNG, 50+ XiaoXing et 1 800+ tables, chiffres annoncés par catégorie | [Page GCM](https://gamezonelabs.com/products/gcm), consultée le 29 novembre 2026 |
 | MrAntiFun | Total de jeux uniques indisponible | Environ 5 100 fils de discussion dans la section Game Trainers | [Forum MrAntiFun](https://mrantifun.net/), consulté le 29 novembre 2026 |
 
-Les compteurs de jeux déclarés dépassent les 925 clés FUCE de plus de 3 075 pour Wand, plus de 4 875 pour PLITCH, 9 426 pour Cheat Happens et 6 109 pour Freeplay. Les règles de déduplication, le niveau de couverture par plateforme et les builds pris en charge varient selon le catalogue. Une option de jeu, un fichier CT, une version de trainer et un lien externe sont des unités distinctes. La première place mondiale reste non démontrée.
+Les compteurs de jeux déclarés dépassent les 1 088 clés FUCE de plus de 2 912 pour Wand, plus de 4 712 pour PLITCH, 9 263 pour Cheat Happens et 5 946 pour Freeplay. Les unités, les règles de déduplication et la compatibilité par build varient selon le catalogue. La première place mondiale reste non démontrée.
 
 ## Sources étudiées hors synchronisation intégrale
 
@@ -80,7 +90,7 @@ Les compteurs de jeux déclarés dépassent les 925 clés FUCE de plus de 3 07
 | [Wand / WeMod](https://wand.com/terms) | Client officiel et catalogue public. Aucun flux tiers autorisé ni licence de redistribution des exécutables établi. |
 | [FLiNG Archives](https://archive.flingtrainer.com/) | HTTP 200 et 464 liens RAR relevés dans l’index historique. Le site ne fournit pas de fiches de jeu individuelles pour cette archive. Les entrées sont des liens de téléchargement directs et la réutilisation des binaires reste à établir. |
 | [XiaoXing](https://gamezonelabs.com/products/gcm) | Auteur référencé par GCM. Aucun index tiers documenté avec autorisation de mise en cache ou de réutilisation établi. |
-| [GCM Trainers](https://github.com/dyang886/Game-Cheats-Manager) | GCM décrit ses trainers exclusifs comme open source. Le dépôt GPL-3.0 identifié porte sur le client. L’[index public](https://gamezonelabs.com/products/gcm/trainers) ne fournissait aucun résultat dans la réponse lue. Les URL source, licences des fichiers et critères solo des trainers exclusifs restent à vérifier individuellement. |
+| [GCM Trainers](https://github.com/dyang886/Game-Cheats-Manager) | Le dépôt GPL-3.0 contient le client et 25 projets de trainers. Les fichiers autonomes distribués et les conditions de chaque projet restent à vérifier avant intégration. |
 | [GCM Community](https://gamezonelabs.com/products/gcm) | Dépôts soumis par des utilisateurs, y compris des fichiers trouvés ailleurs. La revue du service et la licence de son client ne couvrent pas la provenance ou l’autorisation de redistribution de chaque fichier. |
 | [Fearless Revolution](https://fearlessrevolution.com/) | Forum multi-auteurs, pièces jointes et produits distincts. Autorisation et provenance à établir par table. |
 | [Open Cheat Tables](https://opencheattables.com/) | Forum multi-auteurs. Le sous-ensemble explicitement licencié et attribué de Mydev est actif via son dépôt d’auteur. |

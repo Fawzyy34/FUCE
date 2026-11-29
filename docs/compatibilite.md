@@ -34,7 +34,7 @@ Cette section conserve le relevé historique de la préversion.
 | --- | --- |
 | Windows 11 x64 | Impulse 0.7.0 et FUCE lancés. Vérification de l’interface à partir des captures des deux exécutables |
 | Windows 10 x64 et autres configurations | À tester |
-| Catalogue et cache | 18 sources et 947 titres normalisés au dernier relevé, dont 22 couverts uniquement par un guide. Le cache reste accessible après refus GitHub |
+| Catalogue et cache | 20 sources et 1 108 titres normalisés, dont 20 couverts uniquement par un guide. Les 179 nouveaux téléchargements CT ont passé les contrôles Git et XML |
 | Steam | Au moins une correspondance réelle avec jaquette observée dans la barre latérale d’Impulse. Build de jeu non établi pour cette fiche |
 | Table Fate | Téléchargement et export validés. Exécution et compatibilité en jeu inconnues |
 | Éditeur RPG Maker MZ Windows | Expérimental. Lecture et export d’une copie avec un nouveau montant testés sur une fixture de format standard. Aucun chargement en jeu vérifié |

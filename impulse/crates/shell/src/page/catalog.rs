@@ -1,11 +1,12 @@
 //! External offers use the existing page, typography, and buttons.
 
+mod discovery_panel;
 mod mz;
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use blocking::unblock;
-use client::catalog::{CatalogSource, Entry, Provider, SAVE_EDITOR, TABLE, TableSummary, engine_inventory, is_source_page};
+use client::catalog::{CatalogSource, Entry, Provider, SAVE_EDITOR, TABLE, TableSummary, discovery, engine_inventory, is_source_page};
 use futures::{StreamExt, stream};
 use gpui_kit::{
     App, Context, Div, Entity, Global, IntoElement, PathPromptOptions, Render, Role, SharedString, Window,
@@ -68,21 +69,25 @@ pub(super) struct CatalogPanel {
     message: Option<Result<Key, String>>,
     engines: Option<engine_inventory::WandInventory>,
     saves: Entity<mz::SavePanel>,
+    discovery: Entity<discovery_panel::DiscoveryPanel>,
     inspection: Option<(String, TableSummary)>,
 }
 
 impl CatalogPanel {
     pub fn new(library: Entity<Library>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
+        let source = cx.global::<CatalogGlobal>().0.clone();
+        let discovery = cx.new(|cx| discovery_panel::DiscoveryPanel::new(source.clone(), library.clone(), window, cx));
         let mut panel = Self {
             library,
-            source: cx.global::<CatalogGlobal>().0.clone(),
+            source,
             providers: BTreeMap::new(),
             updating: false,
             working: false,
             message: None,
             engines: None,
             saves: cx.new(|cx| mz::SavePanel::new(window, cx)),
+            discovery,
             inspection: None,
         };
         panel.refresh(false, cx);
@@ -215,7 +220,8 @@ impl CatalogPanel {
         let title = entry.title.clone();
         let inspected = self.inspection.as_ref().filter(|(id, _)| id == &entry.id).map(|(_, info)| inspection_text(info, cx));
         let mut actions = h_flex().gap(px(8.)).flex_wrap();
-        if let Some(page) = entry.page.clone().filter(|value| is_source_page(value)) {
+        let discovered = discovery::page(&entry);
+        if let Some(page) = discovered.clone().or_else(|| entry.page.clone().filter(|value| is_source_page(value))) {
             let caption = if save { SAVE_GUIDE } else { OPEN };
             actions = actions.child(control(t(cx, caption), ("source-page", index)).on_click(move |_, _, cx| cx.open_url(&page)));
         }
@@ -238,7 +244,7 @@ impl CatalogPanel {
                         Ok(true)
                     });
                 })));
-            } else if Provider::by_name(&entry.provider).and_then(Provider::license).is_some() {
+            } else if discovered.is_some() || Provider::by_name(&entry.provider).and_then(Provider::license).is_some() {
                 actions =
                     actions.child(control(t(cx, DOWNLOAD), ("download-table", index)).on_click(cx.listener(move |panel, _, _, cx| {
                         if panel.working {
@@ -353,6 +359,6 @@ impl Render for CatalogPanel {
                 );
             }
         }
-        body.child(self.saves.clone()).child(progress)
+        body.child(self.discovery.clone()).child(self.saves.clone()).child(progress)
     }
 }

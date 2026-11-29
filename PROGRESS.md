@@ -10,4 +10,12 @@
 - Les tests de format MZ vérifient l’ouverture, la modification de l’argent, la conservation octet pour octet du reste du JSON, le refus d’écrasement et le rejet des flux corrompus. L’éditeur est expérimental jusqu’à une vérification en jeu. L’inspecteur CT vérifie l’empreinte avant de lire le XML et refuse les fichiers modifiés ou invalides.
 - Wand 12.75.0 et Tophat restent au dernier [diagnostic documenté](docs/wand-diagnostic.md). La paire officielle reproductible et les journaux comparables sont toujours nécessaires pour conclure.
 
-Prochaine tâche V2. Ajouter la découverte de dépôts en quarantaine au panneau des sources et réutiliser la validation de provenance existante. Poursuivre en parallèle les essais sur un jeu MZ autorisé et l’analyse de tables avant ouverture explicite dans un moteur externe.
+## Jalon catalogue, session suivante
+
+- Base 22a06f4, [CI Windows de la base réussie](https://github.com/Fawzyy34/FUCE/actions/runs/46286778733). Périmètre limité au catalogue et aux ressources. Impulse reste la base. Aucun installateur reconstruit.
+- 179 tables supplémentaires et 161 clés de titre supplémentaires dans l’index combiné. 1 108 clés normalisées, 406 tables distinctes, 377 titres couverts par une table et 20 sources. Voir le [relevé et les licences](docs/sources.md).
+- Découverte GitHub intégrée au panneau Impulse. Recherche paginée, cache ETag, examen automatique d’arbres, liste de candidats, contrôle de licence au commit, approbation de chemins, déduplication, synchronisation et exclusions persistantes.
+- Le test réseau a trouvé 487 dépôts candidats, dont 183 avec déclaration de licence admissible. Six arbres examinés automatiquement ont fourni huit objets CT avant revue. Les 179 fichiers du lot initial ont tous été téléchargés, vérifiés par empreinte et lus comme XML.
+- Le quota anonyme a laissé la découverte fonctionner mais a limité une revue de dépôt. Le test de bout en bout a réussi avec le jeton GitHub facultatif. Le cache conserve les tables validées pendant le délai de reprise.
+
+Prochaine tâche catalogue. Utiliser les résultats de la découverte pour examiner des lots auteurs supplémentaires. Établir les droits et le mode de livraison des trainers autonomes dont Game Cheats Manager publie le code source.

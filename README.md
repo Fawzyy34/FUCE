@@ -12,6 +12,8 @@ Le panneau des sources montre aussi les versions Wand détectées en lecture seu
 
 Le [cahier des charges V2](FUCE_prompt_V2_universel.md) et le [journal de reprise](PROGRESS.md) sont versionnés avec le code.
 
+**Découvrir des sources de tables** ouvre les résultats GitHub et les dépôts déjà approuvés. Tu peux filtrer les résultats ou saisir directement un dépôt au format propriétaire/dépôt. Examine les chemins et les pages sources, puis confirme les droits et l’usage solo de ta sélection. FUCE synchronise les chemins approuvés et conserve le dernier catalogue valide en cas de panne. Un jeton GitHub facultatif peut être fourni dans la variable d’environnement `FUCE_GITHUB_TOKEN` pour augmenter le quota. Il est utilisé uniquement pour l’API officielle.
+
 **Inspecter la table** vérifie l’empreinte locale d’un fichier CT enregistré et affiche le nombre d’entrées, de blocs Lua et Auto Assembler et de fichiers intégrés. L’analyse lit le XML UTF-8 jusqu’à 16 Mio sans exécuter les scripts. Ces compteurs ne permettent pas d’établir l’innocuité du fichier.
 
 ### Éditer une sauvegarde RPG Maker MZ
