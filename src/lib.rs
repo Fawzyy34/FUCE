@@ -15,6 +15,25 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 pub const TABLE: &str = "CT";
 pub const TRAINER: &str = "EXE";
+
+/// Scope of the native Windows catalog. These upstream collections identify their target per file.
+pub fn is_native_pc(entry: &Entry) -> bool {
+    match entry.provider.as_str() {
+        "ike9000e" => false,
+        "GitHub/sora3100/tales_of_cheat_tables" => matches!(
+            entry.id.as_str(),
+            "Arise.CT"
+                | "Berseria.CT"
+                | "Eternia_Remastered.CT"
+                | "Graces_F_PC.CT"
+                | "Symphonia.CT"
+                | "Vesperia.CT"
+                | "Xillia_1_PC.CT"
+                | "Zestiria.CT"
+        ),
+        _ => true,
+    }
+}
 pub const SAVE_EDITOR: &str = "SAVE";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

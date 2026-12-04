@@ -40,6 +40,8 @@ L’import local de `.CT` et `.EXE` est disponible sans fournisseur distant. Il 
 
 ## Mesures FUCE
 
+Le relevé PC suivant retient 1 475 clés de titre après ajout de Sol Cesto et exclusion des références identifiées pour Xenia, RPCS3 et les autres émulateurs du lot Tales. Fast Cesto est un mod MIT pour l’édition Epic Windows 1.01.4b. FUCE affiche le lien de téléchargement de l’auteur et la mention Alpha. Les autres builds restent à vérifier. [Fast Cesto](https://github.com/liyan1775/fast-cesto/releases/tag/v0.2.0-alpha.1)
+
 Le 4 décembre 2026, le relevé en ligne a compté 769 fiches FLiNG modernes et 456 références archivées sur 461 liens RAR. Les 454 clés de titre de l’archive apportent 379 clés après rapprochement avec le reste du catalogue, soit **1 489 clés au total**, contre 1 110 avant l’ajout. Les libellés historiques sont dérivés des noms publiés et les variantes gardent leurs propres référentiels. Le bouton ouvre l’index officiel. L’application n’effectue aucune requête sur les archives RAR. [Relevé reproductible](../tests/live.rs)
 
 Les chiffres du tableau suivant correspondent au relevé du 29 novembre, avant cet ajout.

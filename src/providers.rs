@@ -13,6 +13,7 @@ mod fling_archive;
 mod save_editor;
 
 const FLING: &str = "https://flingtrainer.com/all-trainers/";
+const FAST_CESTO: &str = "https://github.com/liyan1775/fast-cesto/releases/tag/v0.2.0-alpha.1";
 const INDEX_LIMIT: u64 = 8 * 1024 * 1024;
 const TABLE_LIMIT: u64 = 16 * 1024 * 1024;
 
@@ -37,6 +38,7 @@ pub enum Provider {
     Xv,
     PedroVril,
     SaveEditor,
+    PcMods,
 }
 
 struct Repo {
@@ -45,7 +47,7 @@ struct Repo {
 }
 
 impl Provider {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Fling,
         Self::FlingArchive,
         Self::Mydev,
@@ -65,6 +67,7 @@ impl Provider {
         Self::Xv,
         Self::PedroVril,
         Self::SaveEditor,
+        Self::PcMods,
     ];
 
     pub fn name(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Provider {
             Self::Xv => "xv",
             Self::PedroVril => "pedroVril",
             Self::SaveEditor => "Universal Save Editor",
+            Self::PcMods => "PC Mods",
         }
     }
 
@@ -106,7 +110,7 @@ impl Provider {
 
     fn repo(self) -> Option<Repo> {
         let (slug, license) = match self {
-            Self::Fling | Self::FlingArchive | Self::SaveEditor => return None,
+            Self::Fling | Self::FlingArchive | Self::SaveEditor | Self::PcMods => return None,
             Self::Mydev => ("bbfox0703/Mydev-Cheat-Engine-Tables", "GPL-3.0"),
             Self::Minnowo => ("Minnowo/cheat-engine-tables", "GPL-3.0"),
             Self::Pillars => ("DavidKendig/Cheat-Engine-Tables", "MIT"),
@@ -283,6 +287,19 @@ impl Provider {
     }
 
     pub fn fetch(self) -> Result<Vec<Entry>> {
+        if self == Self::PcMods {
+            return Ok(vec![Entry {
+                provider: self.name().into(),
+                id: "fast-cesto".into(),
+                game: "Sol Cesto".into(),
+                title: "Fast Cesto · Epic Windows 1.01.4b · Alpha".into(),
+                kind: "MOD".into(),
+                page: Some(FAST_CESTO.into()),
+                revision: Some("v0.2.0-alpha.1".into()),
+                digest: None,
+                path: None,
+            }]);
+        }
         let client = client()?;
         match self {
             Self::FlingArchive => fling_archive::fetch(&client),
@@ -563,6 +580,9 @@ fn download_git_table(
 }
 
 pub fn is_source_page(page: &str) -> bool {
+    if page == FAST_CESTO {
+        return true;
+    }
     Url::parse(page).is_ok_and(|url| {
         url.scheme() == "https"
             && url.username().is_empty()

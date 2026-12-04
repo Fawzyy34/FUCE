@@ -165,9 +165,10 @@ impl Games for CatalogSource {
                     );
                     providers.entry(entry.provider.clone()).or_default().push(entry);
                 }
+                providers.insert(Provider::PcMods.name().into(), Provider::PcMods.fetch()?);
                 db.seed_missing(providers.iter().map(|(name, rows)| (name.as_str(), rows.as_slice())))?;
                 let mut grouped = BTreeMap::<_, Vec<_>>::new();
-                for entry in db.entries()? {
+                for entry in db.entries()?.into_iter().filter(fuce::is_native_pc) {
                     let key = game_key(&entry.game);
                     if !key.is_empty() {
                         grouped.entry(key).or_default().push(entry);

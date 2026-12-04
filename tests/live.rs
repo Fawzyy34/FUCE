@@ -209,8 +209,25 @@ fn live_fling_archive_coverage() {
         .into_iter()
         .chain(seed())
         .chain(db.entries().unwrap());
-    let before: BTreeSet<_> = combined.map(|row| game_key(&row.game)).collect();
+    let before: BTreeSet<_> = combined
+        .filter(fuce::is_native_pc)
+        .map(|row| game_key(&row.game))
+        .collect();
     let keys: BTreeSet<_> = archive.iter().map(|row| game_key(&row.game)).collect();
+    let mods = Provider::PcMods.fetch().unwrap();
+    assert!(mods.iter().all(|row| row.path.is_none()
+        && row.digest.is_none()
+        && row.page.as_deref().is_some_and(fuce::is_source_page)));
+    let with_mods: BTreeSet<_> = before
+        .union(&keys)
+        .cloned()
+        .chain(mods.iter().map(|row| game_key(&row.game)))
+        .collect();
+    assert!(with_mods.contains("sol cesto"));
+    println!(
+        "{} combined native PC title keys after curated mods",
+        with_mods.len()
+    );
     println!(
         "{} old title keys, {} archive references, {} archive keys, {} new keys, {} combined keys",
         before.len(),
