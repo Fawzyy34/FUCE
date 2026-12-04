@@ -38,6 +38,16 @@ const IMPORTED: Key = Key("fuce-imported");
 const DESC: Key = Key("fuce-catalog-description");
 const UNKNOWN: Key = Key("fuce-compatibility-unknown");
 const OPEN: Key = Key("fuce-publisher");
+const DIRECTORIES: Key = Key("fuce-external-directories");
+const EXTERNAL: &[(Key, &str)] = &[
+    (Key("fuce-directory-gcm"), "https://gamezonelabs.com/products/gcm/trainers"),
+    (Key("fuce-directory-cheat-happens"), "https://www.cheathappens.com/trainers.asp"),
+    (Key("fuce-directory-trainers-city"), "https://www.trainerscity.com/index.php?lang=en"),
+    (Key("fuce-directory-wand"), "https://wand.com/games"),
+    (Key("fuce-directory-plitch"), "https://www.plitch.com/en/games"),
+    (Key("fuce-directory-fearless"), "https://fearlessrevolution.com/"),
+    (Key("fuce-directory-oct"), "https://opencheattables.com/"),
+];
 const SAVE_KIND: Key = Key("fuce-save-editor-kind");
 const SAVE_GUIDE: Key = Key("fuce-save-editor-guide");
 const DOWNLOAD: Key = Key("fuce-download-table");
@@ -359,6 +369,16 @@ impl Render for CatalogPanel {
                 );
             }
         }
-        body.child(self.discovery.clone()).child(self.saves.clone()).child(progress)
+        let directories = h_flex().gap(px(8.)).flex_wrap().children(
+            EXTERNAL
+                .iter()
+                .enumerate()
+                .map(|(index, &(label, url))| control(t(cx, label), ("fuce-directory", index)).on_click(move |_, _, cx| cx.open_url(url))),
+        );
+        body.child(mono(t(cx, DIRECTORIES), TYPE_CAPTION).text_color(rgb(DIM)))
+            .child(directories)
+            .child(self.discovery.clone())
+            .child(self.saves.clone())
+            .child(progress)
     }
 }

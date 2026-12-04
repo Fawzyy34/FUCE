@@ -9,6 +9,7 @@ use url::Url;
 use crate::{Entry, FileCopy, TABLE, TRAINER, copy_file, game_key};
 
 pub mod discovery;
+mod fling_archive;
 mod save_editor;
 
 const FLING: &str = "https://flingtrainer.com/all-trainers/";
@@ -18,6 +19,7 @@ const TABLE_LIMIT: u64 = 16 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Provider {
     Fling,
+    FlingArchive,
     Mydev,
     Minnowo,
     Pillars,
@@ -43,8 +45,9 @@ struct Repo {
 }
 
 impl Provider {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Fling,
+        Self::FlingArchive,
         Self::Mydev,
         Self::Minnowo,
         Self::Pillars,
@@ -67,6 +70,7 @@ impl Provider {
     pub fn name(self) -> &'static str {
         match self {
             Self::Fling => "FLiNG",
+            Self::FlingArchive => "FLiNG Archive",
             Self::Mydev => "Mydev",
             Self::Minnowo => "Minnowo",
             Self::Pillars => "DavidKendig",
@@ -102,7 +106,7 @@ impl Provider {
 
     fn repo(self) -> Option<Repo> {
         let (slug, license) = match self {
-            Self::Fling | Self::SaveEditor => return None,
+            Self::Fling | Self::FlingArchive | Self::SaveEditor => return None,
             Self::Mydev => ("bbfox0703/Mydev-Cheat-Engine-Tables", "GPL-3.0"),
             Self::Minnowo => ("Minnowo/cheat-engine-tables", "GPL-3.0"),
             Self::Pillars => ("DavidKendig/Cheat-Engine-Tables", "MIT"),
@@ -129,6 +133,7 @@ impl Provider {
     fn game_for_path(self, path: &str) -> Option<&str> {
         let game = match self {
             Self::Fling => return None,
+            Self::FlingArchive => return None,
             Self::Mydev => match path.split_once('/')?.0 {
                 folder if folder.starts_with('.') || folder.starts_with("ZZ_") => return None,
                 "Atelier Ayesha DX"
@@ -280,6 +285,7 @@ impl Provider {
     pub fn fetch(self) -> Result<Vec<Entry>> {
         let client = client()?;
         match self {
+            Self::FlingArchive => fling_archive::fetch(&client),
             Self::SaveEditor => save_editor::fetch(&client),
             Self::Fling => {
                 let entries = parse_fling(&String::from_utf8(get(&client, FLING)?)?)?;
@@ -564,6 +570,7 @@ pub fn is_source_page(page: &str) -> bool {
             && url.port().is_none()
             && match url.host_str() {
                 Some("flingtrainer.com") => url.path().starts_with("/trainer/"),
+                Some("archive.flingtrainer.com") => fling_archive::is_index(&url),
                 Some("universalsaveeditor.com") => save_editor::is_guide(&url),
                 Some("github.com") => Provider::ALL
                     .into_iter()

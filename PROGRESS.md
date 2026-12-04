@@ -19,3 +19,8 @@
 - Le quota anonyme a laissé la découverte fonctionner mais a limité une revue de dépôt. Le test de bout en bout a réussi avec le jeton GitHub facultatif. Le cache conserve les tables validées pendant le délai de reprise.
 
 Prochaine tâche catalogue. Utiliser les résultats de la découverte pour examiner des lots auteurs supplémentaires. Établir les droits et le mode de livraison des trainers autonomes dont Game Cheats Manager publie le code source.
+
+## 4 décembre 2026
+
+- Base 8703b63. L’index historique FLiNG est synchronisé via le fournisseur existant. Le relevé du jour indique 456 références archivées et 379 clés de titre supplémentaires, soit 1 489 clés normalisées au total.
+- GCM, Cheat Happens, Trainers City, Wand, PLITCH, Fearless Revolution et Open Cheat Tables sont accessibles depuis le panneau des sources. Leurs raccourcis sont hors des compteurs. Les conditions de Cheat Happens et de Trainers City exigent un accord écrit avant tout accès automatisé.

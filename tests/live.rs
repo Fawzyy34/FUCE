@@ -195,6 +195,33 @@ fn live_sources_and_download() {
 }
 
 #[test]
+#[ignore = "queries the public FLiNG indexes"]
+fn live_fling_archive_coverage() {
+    let archive = Provider::FlingArchive.fetch().unwrap();
+    let current = Provider::Fling.fetch().unwrap();
+    assert!(archive.iter().all(|row| row.path.is_none()
+        && row.digest.is_none()
+        && row.page.as_deref().is_some_and(fuce::is_source_page)));
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = Catalog::open(&dir.path().join("catalog.sqlite")).unwrap();
+    fuce::discovery::seed(&mut db).unwrap();
+    let combined = current
+        .into_iter()
+        .chain(seed())
+        .chain(db.entries().unwrap());
+    let before: BTreeSet<_> = combined.map(|row| game_key(&row.game)).collect();
+    let keys: BTreeSet<_> = archive.iter().map(|row| game_key(&row.game)).collect();
+    println!(
+        "{} old title keys, {} archive references, {} archive keys, {} new keys, {} combined keys",
+        before.len(),
+        archive.len(),
+        keys.len(),
+        keys.difference(&before).count(),
+        keys.union(&before).count()
+    );
+}
+
+#[test]
 #[ignore = "requires the public FLiNG index and a pinned GitHub blob"]
 fn live_fling_listing_and_pinned_table_download() {
     let links = Provider::Fling.fetch().unwrap();

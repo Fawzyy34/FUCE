@@ -7,6 +7,7 @@ Relevé du 29 novembre 2026. Les bases des concurrents évoluent et leurs catég
 | Source | Accès et périmètre | Références |
 | --- | --- | ---: |
 | [FLiNG](https://flingtrainer.com/all-trainers/) | Index public A–Z, liens vers les pages de l’éditeur | 767 liens |
+| [FLiNG Archive](https://archive.flingtrainer.com/) | Index historique officiel. Références de versions et liens vers l’index de l’éditeur | 456 références au 4 décembre 2026 |
 | [Mydev](https://github.com/bbfox0703/Mydev-Cheat-Engine-Tables) | GPL-3.0. Tables de l’auteur, attribution Open Cheat Tables (OCT). Répertoires d’outils, fixtures et tables ciblées hors périmètre écartés | 144 CT |
 | [Minnowo](https://github.com/Minnowo/cheat-engine-tables) | GPL-3.0. Apple Worm 2, Fate et Plants vs. Zombies | 3 CT |
 | [David Kendig](https://github.com/DavidKendig/Cheat-Engine-Tables) | MIT. Pillars of Eternity | 1 CT |
@@ -38,6 +39,10 @@ L’index FLiNG sert à la navigation vers les pages publiques. Le [robots.txt d
 L’import local de `.CT` et `.EXE` est disponible sans fournisseur distant. Il ne fait pas partie des chiffres publics ci-dessous.
 
 ## Mesures FUCE
+
+Le 4 décembre 2026, le relevé en ligne a compté 769 fiches FLiNG modernes et 456 références archivées sur 461 liens RAR. Les 454 clés de titre de l’archive apportent 379 clés après rapprochement avec le reste du catalogue, soit **1 489 clés au total**, contre 1 110 avant l’ajout. Les libellés historiques sont dérivés des noms publiés et les variantes gardent leurs propres référentiels. Le bouton ouvre l’index officiel. L’application n’effectue aucune requête sur les archives RAR. [Relevé reproductible](../tests/live.rs)
+
+Les chiffres du tableau suivant correspondent au relevé du 29 novembre, avant cet ajout.
 
 | Mesure | Relevé |
 | --- | ---: |
@@ -88,7 +93,7 @@ Les compteurs de jeux déclarés dépassent les 1 088 clés FUCE de plus de 2�
 | Source | Résultat de l’examen |
 | --- | --- |
 | [Wand / WeMod](https://wand.com/terms) | Client officiel et catalogue public. Aucun flux tiers autorisé ni licence de redistribution des exécutables établi. |
-| [FLiNG Archives](https://archive.flingtrainer.com/) | HTTP 200 et 464 liens RAR relevés dans l’index historique. Le site ne fournit pas de fiches de jeu individuelles pour cette archive. Les entrées sont des liens de téléchargement directs et la réutilisation des binaires reste à établir. |
+| [Cheat Happens](https://www.cheathappens.com/tos.asp) et [Trainers City](https://www.trainerscity.com/en/legal) | Leurs conditions exigent un accord écrit préalable pour l’accès automatisé. FUCE propose un raccourci vers chaque éditeur. |
 | [XiaoXing](https://gamezonelabs.com/products/gcm) | Auteur référencé par GCM. Aucun index tiers documenté avec autorisation de mise en cache ou de réutilisation établi. |
 | [GCM Trainers](https://github.com/dyang886/Game-Cheats-Manager) | Le dépôt GPL-3.0 contient le client et 25 projets de trainers. Les fichiers autonomes distribués et les conditions de chaque projet restent à vérifier avant intégration. |
 | [GCM Community](https://gamezonelabs.com/products/gcm) | Dépôts soumis par des utilisateurs, y compris des fichiers trouvés ailleurs. La revue du service et la licence de son client ne couvrent pas la provenance ou l’autorisation de redistribution de chaque fichier. |
