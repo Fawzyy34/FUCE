@@ -7,11 +7,15 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::{Entry, TABLE, TRAINER, game_key};
+use crate::{
+    Entry, TABLE, TRAINER,
+    discovery::{ApprovedRepo, BundledRepo, page, provider_id},
+    game_key,
+};
 
 const FILE_LIMIT: u64 = 128 * 1024 * 1024;
 
@@ -31,6 +35,9 @@ impl Catalog {
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sync_log (
                 provider TEXT PRIMARY KEY, attempted TEXT NOT NULL, detail TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS approved_repos (
+                provider TEXT PRIMARY KEY, approval TEXT NOT NULL
             );",
         )?;
         Ok(Self(db))
@@ -58,31 +65,180 @@ impl Catalog {
     }
 
     pub fn replace(&mut self, provider: &str, entries: &[Entry]) -> Result<()> {
-        ensure!(!entries.is_empty(), "Empty source snapshot");
         let tx = self.0.transaction()?;
         tx.execute("DELETE FROM entries WHERE provider=?1", [provider])?;
-        {
-            let mut insert =
-                tx.prepare("INSERT INTO entries VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)")?;
-            for row in entries {
-                ensure!(
-                    row.provider == provider && !game_key(&row.game).is_empty(),
-                    "Invalid source entry"
-                );
-                insert.execute(params![
-                    row.provider,
-                    row.id,
-                    row.game,
-                    row.title,
-                    row.kind,
-                    row.page,
-                    row.revision,
-                    row.digest,
-                    row.path
-                ])?;
+        Self::insert_rows(&tx, provider, entries)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn approved_repos(&self) -> Result<Vec<ApprovedRepo>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT approval FROM approved_repos ORDER BY provider")?;
+        stmt.query_map([], |row| row.get::<_, String>(0))?
+            .map(|raw| Ok(serde_json::from_str(&raw?)?))
+            .collect()
+    }
+
+    pub(crate) fn replace_discovered(
+        &mut self,
+        approval: &ApprovedRepo,
+        entries: &[Entry],
+        refreshing: bool,
+    ) -> Result<()> {
+        let provider = provider_id(&approval.slug).context("Invalid repository in registry")?;
+        let tx = self.0.transaction()?;
+        let config = serde_json::to_string(approval)?;
+        if refreshing {
+            let active = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM approved_repos WHERE provider=?1 AND approval=?2)",
+                (&provider, &config),
+                |row| row.get::<_, bool>(0),
+            )?;
+            ensure!(
+                active,
+                "Repository selection changed during synchronization"
+            );
+        }
+        tx.execute("DELETE FROM entries WHERE provider=?1", [&provider])?;
+        Self::insert_rows(&tx, &provider, entries)?;
+        tx.execute(
+            "INSERT OR REPLACE INTO approved_repos VALUES (?1,?2)",
+            (&provider, config),
+        )?;
+        tx.execute(
+            "DELETE FROM settings WHERE key=?1",
+            [format!("excluded/{provider}")],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn seed_discovered(&mut self, version: &str, sources: &[BundledRepo]) -> Result<()> {
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        for source in sources {
+            let approval = &source.approval;
+            let provider = provider_id(&approval.slug).context("Invalid seeded repository")?;
+            let excluded = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM settings WHERE key=?1)",
+                [format!("excluded/{provider}")],
+                |row| row.get::<_, bool>(0),
+            )?;
+            if excluded {
+                continue;
+            }
+            let inserted = tx.execute(
+                "INSERT OR IGNORE INTO approved_repos VALUES (?1,?2)",
+                (&provider, serde_json::to_string(approval)?),
+            )?;
+            if inserted == 0 {
+                continue;
+            }
+            ensure!(
+                approval.files.len() == source.entries.len()
+                    && approval
+                        .files
+                        .iter()
+                        .zip(&source.entries)
+                        .all(|(file, row)| {
+                            file.path == row.id
+                                && file.game == row.game
+                                && row.path.is_none()
+                                && page(row).is_some()
+                        }),
+                "Invalid seeded table approval"
+            );
+            Self::insert_rows(&tx, &provider, &source.entries)?;
+        }
+        tx.execute("INSERT OR REPLACE INTO settings VALUES (?1,'1')", [version])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_discovered(&mut self, slug: &str) -> Result<()> {
+        let provider = provider_id(slug).context("Invalid repository in registry")?;
+        let tx = self.0.transaction()?;
+        tx.execute("DELETE FROM approved_repos WHERE provider=?1", [&provider])?;
+        tx.execute("DELETE FROM entries WHERE provider=?1", [&provider])?;
+        tx.execute("DELETE FROM sync_log WHERE provider=?1", [&provider])?;
+        tx.execute(
+            "INSERT OR REPLACE INTO settings VALUES (?1,'1')",
+            [format!("excluded/{provider}")],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn contains_entry(&self, entry: &Entry) -> Result<bool> {
+        Ok(self.0.query_row(
+            "SELECT EXISTS(SELECT 1 FROM entries e JOIN approved_repos a ON a.provider=e.provider
+                WHERE e.provider=?1 AND e.id=?2 AND e.revision=?3 AND e.digest=?4 AND e.kind=?5)",
+            params![
+                entry.provider,
+                entry.id,
+                entry.revision,
+                entry.digest,
+                TABLE
+            ],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub(crate) fn discovered_revision(&self, provider: &str) -> Result<Option<String>> {
+        Ok(self
+            .0
+            .query_row(
+                "SELECT revision FROM entries WHERE provider=?1 LIMIT 1",
+                [provider],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn seed_missing<'a>(
+        &mut self,
+        snapshots: impl IntoIterator<Item = (&'a str, &'a [Entry])>,
+    ) -> Result<()> {
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        for (provider, entries) in snapshots {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM entries WHERE provider=?1)",
+                [provider],
+                |row| row.get(0),
+            )?;
+            if !exists {
+                Self::insert_rows(&tx, provider, entries)?;
             }
         }
         tx.commit()?;
+        Ok(())
+    }
+
+    fn insert_rows(db: &Connection, provider: &str, entries: &[Entry]) -> Result<()> {
+        ensure!(!entries.is_empty(), "Empty source snapshot");
+        let mut insert = db.prepare("INSERT INTO entries VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)")?;
+        for row in entries {
+            ensure!(
+                row.provider == provider && !game_key(&row.game).is_empty(),
+                "Invalid source entry"
+            );
+            insert.execute(params![
+                row.provider,
+                row.id,
+                row.game,
+                row.title,
+                row.kind,
+                row.page,
+                row.revision,
+                row.digest,
+                row.path
+            ])?;
+        }
         Ok(())
     }
 
@@ -188,6 +344,18 @@ impl Catalog {
         Ok(())
     }
 
+    pub fn recently_attempted(&self, provider: &str) -> Result<bool> {
+        self.attempted_within(provider, 3600)
+    }
+
+    pub(crate) fn attempted_within(&self, provider: &str, seconds: u32) -> Result<bool> {
+        Ok(self.0.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_log WHERE provider=?1 AND attempted >= datetime('now',?2))",
+            (provider, format!("-{seconds} seconds")),
+            |row| row.get(0),
+        )?)
+    }
+
     pub fn diagnostics(&self) -> Result<Vec<(String, String, String)>> {
         let mut stmt = self
             .0
@@ -259,6 +427,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn retry_throttle_is_per_provider_even_on_failure() {
+        let store = Catalog::open(Path::new(":memory:")).unwrap();
+        assert!(!store.recently_attempted("A").unwrap());
+        store.log_sync("A", "temporary GitHub error").unwrap();
+        assert!(store.recently_attempted("A").unwrap());
+        assert!(!store.recently_attempted("B").unwrap());
+    }
+
+    #[test]
     fn invalid_snapshot_rolls_back_and_keeps_other_providers() {
         let mut store = Catalog::open(Path::new(":memory:")).unwrap();
         let entry = |provider: &str| Entry {
@@ -276,6 +453,19 @@ mod tests {
         store.replace("B", &[entry("B")]).unwrap();
         assert!(store.replace("A", &[entry("A"), entry("B")]).is_err());
         assert_eq!(store.entries().unwrap(), [entry("A"), entry("B")]);
+
+        let outdated = [Entry {
+            title: "old version".into(),
+            ..entry("A")
+        }];
+        let offline = [entry("C")];
+        store
+            .seed_missing([("A", outdated.as_slice()), ("C", offline.as_slice())])
+            .unwrap();
+        assert_eq!(
+            store.entries().unwrap(),
+            [entry("A"), entry("B"), entry("C")]
+        );
     }
 
     #[test]

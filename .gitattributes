@@ -1,0 +1,3 @@
+# Preserve the supplied specification and wire-format fixture byte for byte.
+/FUCE_prompt_V2_universel.md -text
+*.rmmzsave binary

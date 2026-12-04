@@ -1,43 +1,44 @@
 # FUCE
 
-Fawzy Ultimate Cheat Engine est un catalogue Windows gratuit et open source de trainers et de tables Cheat Engine pour jeux solo. La préversion 0.1.0 propose une interface native Rust/GPUI en français et en anglais, sans compte, publicité, abonnement ni télémétrie FUCE.
+Fawzy Ultimate Cheat Engine est un catalogue Windows x64 de trainers et de tables pour jeux solo. FUCE 0.2 utilise le code de l’application native [Impulse 0.7.0](https://github.com/tweak-for-me/impulse/tree/v0.7.0) et conserve ses composants GPUI, ses ressources, son thème, sa navigation et ses préférences. Les données de FUCE 0.1.0 passent par le registre de sources d’Impulse.
 
-## Démarrer
+Les versions Windows et leurs sommes SHA-256 sont disponibles dans les [Releases GitHub](https://github.com/Fawzyy34/FUCE/releases).
 
-Décompressez l’archive portable dans un dossier accessible en écriture et ouvrez `FUCE.exe`. Le fichier `portable.flag` active le stockage dans le dossier `data` voisin. L’installateur MSI est destiné à une installation par utilisateur. Sans le marqueur portable, le catalogue et les préférences se trouvent dans `%LOCALAPPDATA%\FUCE`.
+## Utiliser la branche de reprise
 
-1. Dans **Catalogue**, cliquez sur **Synchroniser** pour interroger les sources publiques. Le cache reste consultable hors ligne.
-2. Recherchez un jeu, filtrez les références par type, puis ouvrez la fiche. Elle regroupe les variantes et conserve leurs liens d’origine. Vous pouvez enregistrer le jeu dans vos favoris.
-3. Sur une fiche FLiNG, **Page source** ouvre la page de l’éditeur. Sur une fiche GitHub, **Télécharger la table** vérifie le fichier et l’ajoute à **Bibliothèque**.
-4. Dans **Bibliothèque**, vous pouvez également importer un fichier `.CT` ou `.EXE` et indiquer son jeu. Les copies des exécutables sont archivées en `.exe.fuce`. Les tables peuvent contenir des scripts.
-5. **Jeux installés** affiche les installations Steam détectées et leurs numéros de build. **Sources et réglages** affiche les dernières synchronisations, permet d’exporter les diagnostics et mémorise le choix de langue et la couleur d’accent.
+Le ZIP portable active le stockage dans son dossier `data` grâce à `portable.flag`. Sans ce marqueur, FUCE utilise `%LOCALAPPDATA%\FUCE` pour le catalogue et son sous-dossier `Impulse` pour les préférences de cette interface.
 
-La synchronisation contacte FLiNG et l’API publique de GitHub. L’ouverture d’un lien implique la politique du site externe. FUCE ne lance ni jeu, ni table, ni trainer et n’ouvre aucun port réseau.
+Le champ de recherche d’Impulse ouvre le catalogue, également accessible par **Ctrl+K**. Les sources se synchronisent au démarrage, avec un délai d’une heure avant de réessayer automatiquement une source. La synchronisation manuelle reste disponible. Un index initial de métadonnées permet de chercher même en cas d’indisponibilité réseau. Dans la fiche du jeu, le panneau des sources propose les liens FLiNG, les guides Universal Save Editor disponibles et le téléchargement des tables GitHub. Une table enregistrée peut être exportée pour être ouverte dans Cheat Engine, après vérification de son empreinte locale. Les tables peuvent contenir des scripts. Les exécutables importés sont conservés sous une extension d’archive.
 
-## Sources actives
+Le panneau des sources montre aussi les versions Wand détectées en lecture seule. Le code amont du moteur Wand reste dans l’historique et le dossier importé. Sa connexion, l’exécution de trainers et la compatibilité en jeu restent à établir. Consulter le [suivi du cahier des charges](REQUIREMENTS.md), l’[inventaire des sources](docs/sources.md), le [diagnostic Wand](docs/wand-diagnostic.md) et la [matrice](docs/compatibilite.md).
 
-| Source | Format | Accès |
-| --- | --- | --- |
-| [FLiNG](https://flingtrainer.com/all-trainers/) | Trainers | Liens vers le catalogue A–Z de l’éditeur |
-| [Mydev](https://github.com/bbfox0703/Mydev-Cheat-Engine-Tables) | Tables CT | Téléchargement direct depuis le dépôt GPL-3.0 |
-| [Minnowo](https://github.com/Minnowo/cheat-engine-tables) | Tables CT | Téléchargement direct depuis le dépôt GPL-3.0 |
-| [DavidKendig](https://github.com/DavidKendig/Cheat-Engine-Tables) | Tables CT | Téléchargement direct depuis le dépôt MIT |
-| [Ninsec](https://github.com/Ninsec/sekiro-shadows-die-modify) | Tables CT | Téléchargement direct depuis le dépôt MIT |
-| Local | Tables et trainers | Fichier sélectionné par l’utilisateur |
+Le [cahier des charges V2](FUCE_prompt_V2_universel.md) et le [journal de reprise](PROGRESS.md) sont versionnés avec le code.
 
-La compatibilité en jeu reste inconnue pour les références. Les fiches distinguent la détection d’une installation Steam de la compatibilité d’un trainer. Consultez la [matrice de compatibilité](docs/compatibilite.md) et l’[audit technique](docs/audit.md).
+La synchronisation inclut l’archive officielle FLiNG. Les fiches historiques ouvrent l’index de l’éditeur sur le nom de la version. Le panneau des sources donne aussi accès aux catalogues externes, dont Game Cheats Manager et Cheat Happens.
 
-## Développer
+**Découvrir des sources de tables** ouvre les résultats GitHub et les dépôts déjà approuvés. Tu peux filtrer les résultats ou saisir directement un dépôt au format propriétaire/dépôt. Examine les chemins et les pages sources, puis confirme les droits et l’usage solo de ta sélection. FUCE synchronise les chemins approuvés et conserve le dernier catalogue valide en cas de panne. Un jeton GitHub facultatif peut être fourni dans la variable d’environnement `FUCE_GITHUB_TOKEN` pour augmenter le quota. Il est utilisé uniquement pour l’API officielle.
 
-Sur Windows x64, installez Rust MSVC stable et le SDK Windows avec les outils C++ de Visual Studio. Pour construire le MSI, installez WiX Toolset 4.0.6 dans un dossier d’outils.
+**Inspecter la table** vérifie l’empreinte locale d’un fichier CT enregistré et affiche le nombre d’entrées, de blocs Lua et Auto Assembler et de fichiers intégrés. L’analyse lit le XML UTF-8 jusqu’à 16 Mio sans exécuter les scripts. Ces compteurs ne permettent pas d’établir l’innocuité du fichier.
+
+### Éditer une sauvegarde RPG Maker MZ
+
+Depuis l’accueil, ouvre **Éditeur de sauvegarde RPG Maker MZ** et sélectionne un fichier de partie .rmmzsave. Ferme le jeu avant l’opération. Saisis le nouveau montant d’argent, vérifie l’aperçu et exporte la copie sous un nouveau nom. Garde le fichier d’origine pour pouvoir revenir en arrière. Le jeu attend son nom de slot habituel si tu places la copie dans le dossier des sauvegardes.
+
+Adaptateur expérimental pour le format de bureau standard étudié dans [les scripts MZ](https://github.com/stak/rmmz-corescript/tree/5ecc09ae5170c6aee71c7d9513e553e3dbea116b). Les formats personnalisés par des plugins restent à vérifier.
+
+## Construire
+
+Sur Windows x64, il faut Rust MSVC stable, les outils C++ Visual Studio, `fxc.exe` et `rc.exe` du SDK Windows dans le `PATH`, ainsi que Node.js et pnpm pour le panneau distant inclus par Impulse.
 
 ```powershell
+./impulse/scripts/panel.ps1
 cargo fmt --all -- --check
-cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo build --locked --release
-cargo test --locked --no-default-features --test live -- --ignored --nocapture
-./packaging/build.ps1 -Output ./dist -Wix C:/outils/wix/wix.exe
+cargo fmt --manifest-path impulse/Cargo.toml --all -- --check
+cargo clippy --manifest-path impulse/Cargo.toml --locked -p impulse -p shell -p client --all-targets --release -- -D warnings
+cargo test --manifest-path impulse/Cargo.toml --locked --release -p checks -p client -p shell
+cargo build --manifest-path impulse/Cargo.toml --locked --release -p impulse
+./packaging/build.ps1 -SkipRust -PortableOnly -Output ./dist
 ```
 
-Les tests `live` nécessitent les services publics et une installation Steam. La CI les laisse désactivés par défaut. Le code de FUCE est sous [GPL-3.0-or-later](LICENSE). Les dépendances conservent leurs licences. Les paquets binaires incluent leurs notices.
+L’exécutable est produit dans `impulse/target/release/FUCE.exe`. La racine conserve les tests du catalogue et le code de la 0.1.0 pour l’historique de migration. Le code d’Impulse conserve sa licence et ses attributions dans [le dossier importé](impulse/LICENSE). Le code FUCE est sous [GPL-3.0-or-later](LICENSE).

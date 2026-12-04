@@ -1,0 +1,71 @@
+[
+  {
+    "schemaVersion": "0.1.0",
+    "id": "bbfox-mydev-cheat-engine-tables",
+    "kind": "source",
+    "name": "Mydev Cheat Engine Tables",
+    "source": {
+      "name": "bbfox0703/Mydev-Cheat-Engine-Tables",
+      "url": "https://github.com/bbfox0703/Mydev-Cheat-Engine-Tables",
+      "importMode": "metadata-only",
+      "license": "custom attribution requested",
+      "lastChecked": "2026-08-22"
+    },
+    "safety": {
+      "singleplayerOnly": true,
+      "offlineOnly": true,
+      "multiplayerBlocked": true,
+      "reviewStatus": "requiresManualReview"
+    },
+    "attribution": {
+      "required": true,
+      "text": "Metadata references bbfox0703/Mydev-Cheat-Engine-Tables. Redistribution requires per-item license review."
+    }
+  },
+  {
+    "schemaVersion": "0.1.0",
+    "id": "grasmanek94-cheat-tables",
+    "kind": "source",
+    "name": "grasmanek94 Cheat Tables",
+    "source": {
+      "name": "grasmanek94/cheat-tables",
+      "url": "https://github.com/grasmanek94/cheat-tables",
+      "importMode": "metadata-only",
+      "license": "unknown",
+      "lastChecked": "2026-08-22"
+    },
+    "safety": {
+      "singleplayerOnly": true,
+      "offlineOnly": true,
+      "multiplayerBlocked": true,
+      "reviewStatus": "requiresManualReview"
+    },
+    "attribution": {
+      "required": true,
+      "text": "Metadata references grasmanek94/cheat-tables. Actual table redistribution requires license review."
+    }
+  },
+  {
+    "schemaVersion": "0.1.0",
+    "id": "hexorg-cheatenginetables",
+    "kind": "source",
+    "name": "Hexorg CheatEngineTables",
+    "source": {
+      "name": "Hexorg/CheatEngineTables",
+      "url": "https://github.com/hexorg/cheatenginetables",
+      "importMode": "metadata-only",
+      "license": "unknown",
+      "lastChecked": "2026-08-22"
+    },
+    "safety": {
+      "singleplayerOnly": true,
+      "offlineOnly": true,
+      "multiplayerBlocked": true,
+      "reviewStatus": "requiresManualReview"
+    },
+    "attribution": {
+      "required": true,
+      "text": "Metadata references Hexorg/CheatEngineTables on GitHub. Actual table redistribution requires license review."
+    }
+  }
+]
