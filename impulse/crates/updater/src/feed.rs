@@ -6,7 +6,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 
 /// The asset every release carries: the portable executable.
-const ASSET: &str = "Impulse.exe";
+const ASSET: &str = "FUCE.exe";
 /// A feed is read for its newest entries and a bounded text of each: the answer is kept on disk and parsed on a thread
 /// that must not stall.
 const MAX_RELEASES: usize = 30;
@@ -133,7 +133,7 @@ mod tests {
 
     fn entry(tag: &str, extra: &str) -> String {
         format!(
-            r#"{{"tag_name":"{tag}","body":"notes","published_at":"2026-11-20T10:00:00Z","assets":[{{"name":"Impulse.exe","browser_download_url":"https://x/{tag}","digest":"{DIGEST}"}}]{extra}}}"#
+            r#"{{"tag_name":"{tag}","body":"notes","published_at":"2026-11-20T10:00:00Z","assets":[{{"name":"FUCE.exe","browser_download_url":"https://x/{tag}","digest":"{DIGEST}"}}]{extra}}}"#
         )
     }
 
@@ -147,6 +147,15 @@ mod tests {
 
     fn versions(found: &[Release]) -> Vec<String> {
         found.iter().map(|release| release.version.to_string()).collect()
+    }
+
+    #[test]
+    fn reads_the_fuce_release_executable() {
+        let current = entry("v0.2.0", r#","prerelease":true"#);
+        let upstream = entry("v1.0.0", "").replace("FUCE.exe", "Impulse.exe");
+        let found = parse(&feed(&[current, upstream])).unwrap();
+        assert_eq!(versions(&found), ["0.2.0"]);
+        assert!(found[0].pre);
     }
 
     #[test]
@@ -167,9 +176,10 @@ mod tests {
 
     #[test]
     fn drafts_odd_tags_and_releases_without_a_verified_executable_are_skipped() {
-        let no_digest = r#"{"tag_name":"v1.0.0","assets":[{"name":"Impulse.exe","browser_download_url":"u"}]}"#;
+        let no_digest = r#"{"tag_name":"v1.0.0","assets":[{"name":"FUCE.exe","browser_download_url":"https://x/v1.0.0"}]}"#;
         let other_asset = r#"{"tag_name":"v1.0.1","assets":[{"name":"x.zip","browser_download_url":"u","digest":"sha256:00"}]}"#;
-        let short_digest = r#"{"tag_name":"v1.0.2","assets":[{"name":"Impulse.exe","browser_download_url":"u","digest":"sha256:00"}]}"#;
+        let short_digest =
+            r#"{"tag_name":"v1.0.2","assets":[{"name":"FUCE.exe","browser_download_url":"https://x/v1.0.2","digest":"sha256:00"}]}"#;
         let json = feed(&[
             entry("v1.1.0", r#","draft":true"#),
             entry("nightly", ""),
@@ -221,7 +231,7 @@ mod tests {
         assert_eq!(versions(&newer(&all, &Version::new(1, 0, 0), Channel::Stable, None)), ["1.1.0"]);
         let digest = DIGEST.to_ascii_lowercase();
         let insecure = format!(
-            r#"{{"tag_name":"v9.0.0","assets":[{{"name":"Impulse.exe","browser_download_url":"http://evil.com/x","digest":"{digest}"}}]}}"#
+            r#"{{"tag_name":"v9.0.0","assets":[{{"name":"FUCE.exe","browser_download_url":"http://evil.com/x","digest":"{digest}"}}]}}"#
         );
         assert_eq!(versions(&parse(&feed(&[insecure, entry("v1.2.0", "")])).unwrap()), ["1.2.0"]);
     }

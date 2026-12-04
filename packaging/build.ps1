@@ -1,13 +1,17 @@
 param(
     [Parameter(Mandatory)][string]$Output,
-    [Parameter(Mandatory)][string]$Wix,
-    [switch]$SkipRust
+    [string]$Wix,
+    [switch]$SkipRust,
+    [switch]$PortableOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$wixPath = (Resolve-Path -LiteralPath $Wix).Path
+if (-not $PortableOnly) {
+    if (-not $Wix) { throw 'Specify -Wix to build the MSI, or use -PortableOnly.' }
+    $wixPath = (Resolve-Path -LiteralPath $Wix).Path
+}
 $destination = (New-Item -Path $Output -ItemType Directory -Force).FullName
 Push-Location $root
 try {
@@ -56,7 +60,9 @@ try {
     $installer = Join-Path $destination "FUCE-$version-Windows-x64.msi"
     "" | Set-Content -LiteralPath (Join-Path $stage 'portable.flag')
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $portable -Force
-    & $wixPath build -arch x64 -pdbtype none -d "Version=$version" -d "Stage=$stage" -o $installer packaging/FUCE.wxs
+    if (-not $PortableOnly) {
+        & $wixPath build -arch x64 -pdbtype none -d "Version=$version" -d "Stage=$stage" -o $installer packaging/FUCE.wxs
+    }
     Copy-Item -LiteralPath (Join-Path $stage 'FUCE.exe'),$noticeFile -Destination $destination
 } finally {
     Pop-Location

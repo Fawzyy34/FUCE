@@ -1,6 +1,8 @@
 # FUCE
 
-Fawzy Ultimate Cheat Engine est un catalogue Windows x64 de trainers et de tables pour jeux solo. La branche `rework/impulse` utilise le code de l’application native [Impulse 0.7.0](https://github.com/tweak-for-me/impulse/tree/v0.7.0) et conserve ses composants GPUI, ses ressources, son thème, sa navigation et ses préférences. Les données de FUCE 0.1.0 passent par le registre de sources d’Impulse.
+Fawzy Ultimate Cheat Engine est un catalogue Windows x64 de trainers et de tables pour jeux solo. FUCE 0.2 utilise le code de l’application native [Impulse 0.7.0](https://github.com/tweak-for-me/impulse/tree/v0.7.0) et conserve ses composants GPUI, ses ressources, son thème, sa navigation et ses préférences. Les données de FUCE 0.1.0 passent par le registre de sources d’Impulse.
+
+Les versions Windows et leurs sommes SHA-256 sont disponibles dans les [Releases GitHub](https://github.com/Fawzyy34/FUCE/releases).
 
 ## Utiliser la branche de reprise
 
@@ -36,7 +38,7 @@ cargo fmt --manifest-path impulse/Cargo.toml --all -- --check
 cargo clippy --manifest-path impulse/Cargo.toml --locked -p impulse -p shell -p client --all-targets --release -- -D warnings
 cargo test --manifest-path impulse/Cargo.toml --locked --release -p checks -p client -p shell
 cargo build --manifest-path impulse/Cargo.toml --locked --release -p impulse
-./packaging/build.ps1 -SkipRust -Output ./dist -Wix C:/outils/wix/wix.exe
+./packaging/build.ps1 -SkipRust -PortableOnly -Output ./dist
 ```
 
 L’exécutable est produit dans `impulse/target/release/FUCE.exe`. La racine conserve les tests du catalogue et le code de la 0.1.0 pour l’historique de migration. Le code d’Impulse conserve sa licence et ses attributions dans [le dossier importé](impulse/LICENSE). Le code FUCE est sous [GPL-3.0-or-later](LICENSE).
